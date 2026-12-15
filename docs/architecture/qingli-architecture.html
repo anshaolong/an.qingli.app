@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="generator" content="archify 3.2.0">
   <meta name="archify-reader-contract" content="declared-wide-v1">
-  <title>清砾双端目标架构（初稿 v0.1）</title>
+  <title>清砾双端目标架构 v0.2</title>
   <script>
     // Resolve the theme before first paint so light-preference users don't
     // see a dark flash. The toolbar script below re-applies with UI state.
@@ -5193,7 +5193,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
            data-preset-badge-blueprint="蓝图 / 修订 01"
            data-preset-badge-editorial="编辑风格 / 现场笔记">
         <div class="pulse-dot"></div>
-        <h1>清砾双端目标架构（初稿 v0.1）</h1>
+        <h1>清砾双端目标架构 v0.2</h1>
       </div>
     </div>
 
@@ -5203,7 +5203,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <div class="diagram-container" data-detail-level="read"
          data-preset-badge-editorial-plate="ARCHIFY / 图版 04">
       <svg viewBox="0 0 1070 550" role="img" lang="zh-CN" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-node-ui="" data-reader-fit="intrinsic-height" data-reader-min-text="7.5" data-reader-primary-text="14">
-        <title id="archify-diagram-title">清砾双端目标架构（初稿 v0.1）</title>
+        <title id="archify-diagram-title">清砾双端目标架构 v0.2</title>
         <desc id="archify-diagram-description">由 Archify 生成的架构图。</desc>
         <!-- Definitions -->
         <defs>
@@ -5249,7 +5249,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <rect width="100%" height="100%" fill="url(#grid)" />
 
         <!-- Boundaries (behind everything) -->
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="0" data-composition-frame-label="服务端（技术栈待定）" x="370" y="210" width="660" height="272" rx="12" class="c-region" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="0" data-composition-frame-label="服务端（NestJS 单体）" x="370" y="210" width="660" height="272" rx="12" class="c-region" stroke-width="1"/>
 
         <!-- Connection paths (before components for correct z-order) -->
         <path data-edge-from="users" data-edge-to="appclient" data-edge-key="0" data-edge-id="users-app" data-composition-points="110,250;130,250;130,153;150,153" d="M 110 250 L 122 250 Q 130 250 130 242 L 130 161 Q 130 153 138 153 L 150 153" class="a-default" data-animate="edge" style="--step:0" stroke-width="1.5" marker-end="url(#arrowhead)"/>
@@ -5306,20 +5306,20 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <text data-detail="fine" x="235" y="178" class="t-frontend" font-size="7" text-anchor="middle">APP-ANDROID</text>
         </g>
 
-        <g id="node-contract" data-node-id="contract" data-node-label="契约层" tabindex="0" role="button" aria-label="聚焦契约层，OpenAPI 生成 TS 类型, 架构组件" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="OpenAPI 生成 TS 类型" data-node-tag="共享包" data-node-context="架构组件">
-          <title>契约层 · OpenAPI 生成 TS 类型 · 架构组件 · 共享包</title>
+        <g id="node-contract" data-node-id="contract" data-node-label="契约层" tabindex="0" role="button" aria-label="聚焦契约层，openapi.json → TS 类型, 架构组件" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="openapi.json → TS 类型" data-node-tag="共享包" data-node-context="架构组件">
+          <title>契约层 · openapi.json → TS 类型 · 架构组件 · 共享包</title>
           <rect x="150" y="246" width="170" height="56" rx="8" class="c-mask"/>
           <rect x="150" y="246" width="170" height="56" rx="8" class="c-cloud" data-animate="node" style="--step:8" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(156 252) scale(0.6875)">
             <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="235" y="272" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">契约层</text>
-        <text data-detail="context" x="235" y="288" class="t-muted" font-size="9" text-anchor="middle">OpenAPI 生成 TS 类型</text>
+        <text data-detail="context" x="235" y="288" class="t-muted" font-size="9" text-anchor="middle">openapi.json → TS 类型</text>
         <text data-detail="fine" x="235" y="294" class="t-cloud" font-size="7" text-anchor="middle">共享包</text>
         </g>
 
-        <g id="node-webclient" data-node-id="webclient" data-node-label="Web 端 an.qingli.web" tabindex="0" role="button" aria-label="聚焦Web 端 an.qingli.web，Vue 3 蒸汽模式 · Vite, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="Vue 3 蒸汽模式 · Vite" data-node-tag="假设：仓库不可读" data-node-context="架构组件">
-          <title>Web 端 an.qingli.web · Vue 3 蒸汽模式 · Vite · 架构组件 · 假设：仓库不可读</title>
+        <g id="node-webclient" data-node-id="webclient" data-node-label="Web 端 an.qingli.web" tabindex="0" role="button" aria-label="聚焦Web 端 an.qingli.web，Vue 3 蒸汽模式 · 待初始化, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="Vue 3 蒸汽模式 · 待初始化" data-node-tag="空仓库" data-node-context="架构组件">
+          <title>Web 端 an.qingli.web · Vue 3 蒸汽模式 · 待初始化 · 架构组件 · 空仓库</title>
           <rect x="150" y="360" width="170" height="66" rx="8" class="c-mask"/>
           <rect x="150" y="360" width="170" height="66" rx="8" class="c-frontend" data-animate="node" style="--step:2" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(156 366) scale(0.6875)">
@@ -5329,56 +5329,56 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="235" y="391" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Web 端 an.qingli.web</text>
-        <text data-detail="context" x="235" y="407" class="t-muted" font-size="9" text-anchor="middle">Vue 3 蒸汽模式 · Vite</text>
-        <text data-detail="fine" x="235" y="418" class="t-frontend" font-size="7" text-anchor="middle">假设：仓库不可读</text>
+        <text data-detail="context" x="235" y="407" class="t-muted" font-size="9" text-anchor="middle">Vue 3 蒸汽模式 · 待初始化</text>
+        <text data-detail="fine" x="235" y="418" class="t-frontend" font-size="7" text-anchor="middle">空仓库</text>
         </g>
 
-        <g id="node-gateway" data-node-id="gateway" data-node-label="接入层" tabindex="0" role="button" aria-label="聚焦接入层，HTTPS 网关, 服务端（技术栈待定）" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="HTTPS 网关" data-node-tag="假设" data-node-context="服务端（技术栈待定）">
-          <title>接入层 · HTTPS 网关 · 服务端（技术栈待定） · 假设</title>
+        <g id="node-gateway" data-node-id="gateway" data-node-label="接入层" tabindex="0" role="button" aria-label="聚焦接入层，Nginx · TLS 终止, 服务端（NestJS 单体）" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="Nginx · TLS 终止" data-node-tag="假设" data-node-context="服务端（NestJS 单体）">
+          <title>接入层 · Nginx · TLS 终止 · 服务端（NestJS 单体） · 假设</title>
           <rect x="400" y="240" width="150" height="62" rx="8" class="c-mask"/>
           <rect x="400" y="240" width="150" height="62" rx="8" class="c-cloud" data-animate="node" style="--step:3" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(406 246) scale(0.6875)">
             <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="475" y="269" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">接入层</text>
-        <text data-detail="context" x="475" y="285" class="t-muted" font-size="9" text-anchor="middle">HTTPS 网关</text>
+        <text data-detail="context" x="475" y="285" class="t-muted" font-size="9" text-anchor="middle">Nginx · TLS 终止</text>
         <text data-detail="fine" x="475" y="294" class="t-cloud" font-size="7" text-anchor="middle">假设</text>
         </g>
 
-        <g id="node-api" data-node-id="api" data-node-label="业务 API" tabindex="0" role="button" aria-label="聚焦业务 API，技术栈待定, 服务端（技术栈待定）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="技术栈待定" data-node-tag="待定" data-node-context="服务端（技术栈待定）">
-          <title>业务 API · 技术栈待定 · 服务端（技术栈待定） · 待定</title>
+        <g id="node-api" data-node-id="api" data-node-label="业务 API" tabindex="0" role="button" aria-label="聚焦业务 API，NestJS + TypeORM, 服务端（NestJS 单体）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="NestJS + TypeORM" data-node-tag="NestJS" data-node-context="服务端（NestJS 单体）">
+          <title>业务 API · NestJS + TypeORM · 服务端（NestJS 单体） · NestJS</title>
           <rect x="620" y="240" width="150" height="62" rx="8" class="c-mask"/>
           <rect x="620" y="240" width="150" height="62" rx="8" class="c-backend" data-animate="node" style="--step:5" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(626 246) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="695" y="269" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">业务 API</text>
-        <text data-detail="context" x="695" y="285" class="t-muted" font-size="9" text-anchor="middle">技术栈待定</text>
-        <text data-detail="fine" x="695" y="294" class="t-backend" font-size="7" text-anchor="middle">待定</text>
+        <text data-detail="context" x="695" y="285" class="t-muted" font-size="9" text-anchor="middle">NestJS + TypeORM</text>
+        <text data-detail="fine" x="695" y="294" class="t-backend" font-size="7" text-anchor="middle">NestJS</text>
         </g>
 
-        <g id="node-auth" data-node-id="auth" data-node-label="鉴权服务" tabindex="0" role="button" aria-label="聚焦鉴权服务，登录 · 令牌签发, 服务端（技术栈待定）" aria-pressed="false" data-node-kind="security" data-node-sublabel="登录 · 令牌签发" data-node-context="服务端（技术栈待定）">
-          <title>鉴权服务 · 登录 · 令牌签发 · 服务端（技术栈待定）</title>
+        <g id="node-auth" data-node-id="auth" data-node-label="鉴权模块" tabindex="0" role="button" aria-label="聚焦鉴权模块，登录 · 令牌轮换, 服务端（NestJS 单体）" aria-pressed="false" data-node-kind="security" data-node-sublabel="登录 · 令牌轮换" data-node-context="服务端（NestJS 单体）">
+          <title>鉴权模块 · 登录 · 令牌轮换 · 服务端（NestJS 单体）</title>
           <rect x="620" y="400" width="150" height="62" rx="8" class="c-mask"/>
           <rect x="620" y="400" width="150" height="62" rx="8" class="c-security" data-animate="node" style="--step:7" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(626 406) scale(0.6875)">
             <path d="M8 2.2 13 4v3.5c0 3.1-1.8 5.4-5 6.5-3.2-1.1-5-3.4-5-6.5V4Z"/>
             <path d="m5.8 8 1.5 1.5 3-3"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="695" y="429" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">鉴权服务</text>
-        <text data-detail="context" x="695" y="445" class="t-muted" font-size="9" text-anchor="middle">登录 · 令牌签发</text>
+          <text data-node-label="" data-detail-anchor="" x="695" y="429" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">鉴权模块</text>
+        <text data-detail="context" x="695" y="445" class="t-muted" font-size="9" text-anchor="middle">登录 · 令牌轮换</text>
         </g>
 
-        <g id="node-db" data-node-id="db" data-node-label="主数据库" tabindex="0" role="button" aria-label="聚焦主数据库，MySQL / PG 待定, 服务端（技术栈待定）" aria-pressed="false" data-node-kind="database" data-node-sublabel="MySQL / PG 待定" data-node-context="服务端（技术栈待定）">
-          <title>主数据库 · MySQL / PG 待定 · 服务端（技术栈待定）</title>
+        <g id="node-db" data-node-id="db" data-node-label="MySQL 8" tabindex="0" role="button" aria-label="聚焦MySQL 8，utf8mb4 · InnoDB, 服务端（NestJS 单体）" aria-pressed="false" data-node-kind="database" data-node-sublabel="utf8mb4 · InnoDB" data-node-context="服务端（NestJS 单体）">
+          <title>MySQL 8 · utf8mb4 · InnoDB · 服务端（NestJS 单体）</title>
           <rect x="850" y="240" width="150" height="62" rx="8" class="c-mask"/>
           <rect x="850" y="240" width="150" height="62" rx="8" class="c-database" data-animate="node" style="--step:6" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(856 246) scale(0.6875)">
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="925" y="269" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">主数据库</text>
-        <text data-detail="context" x="925" y="285" class="t-muted" font-size="9" text-anchor="middle">MySQL / PG 待定</text>
+          <text data-node-label="" data-detail-anchor="" x="925" y="269" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">MySQL 8</text>
+        <text data-detail="context" x="925" y="285" class="t-muted" font-size="9" text-anchor="middle">utf8mb4 · InnoDB</text>
         </g>
 
         <!-- Connection labels -->
@@ -5418,9 +5418,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         </g>
 
         <!-- Boundary labels (foreground masks keep routes out of titles) -->
-        <g data-graph-role="structural-frame-label" data-composition-frame-id="0" data-composition-frame-kind="region" data-composition-frame-label="服务端（技术栈待定）">
-          <rect data-graph-role="structural-frame-label-mask" x="374" y="220" width="118" height="16" rx="3" class="c-mask"/>
-          <text data-boundary-label="" x="378" y="233" class="t-cloud" font-size="9" font-weight="600">服务端（技术栈待定）</text>
+        <g data-graph-role="structural-frame-label" data-composition-frame-id="0" data-composition-frame-kind="region" data-composition-frame-label="服务端（NestJS 单体）">
+          <rect data-graph-role="structural-frame-label-mask" x="374" y="220" width="123.39999999999999" height="16" rx="3" class="c-mask"/>
+          <text data-boundary-label="" x="378" y="233" class="t-cloud" font-size="9" font-weight="600">服务端（NestJS 单体）</text>
         </g>
 
         <!-- Legend -->
@@ -5634,33 +5634,33 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <h3>已核对的仓库现状</h3>
         </div>
         <ul>
-          <li>manifest.json 开启 uni-app-x.vapor，render-target 为 bytecode，脚本默认 ts</li>
-          <li>pages.json 仅注册 pages/index，工程仍是初始脚手架</li>
-          <li>无 package.json 与 vite 配置，构建依赖 HBuilderX 工具链</li>
+          <li>an.qingli.app 为官方模板：单次提交，仅 pages/index，vapor + bytecode + ts 已开启</li>
+          <li>仅启用 APP-ANDROID；无 package.json，构建依赖 HBuilderX</li>
+          <li>an.qingli.web 为空仓库，需先脚手架初始化</li>
         </ul>
       </div>
 
       <div class="card">
         <div class="card-header">
           <div class="card-dot emerald"></div>
-          <h3>两端可共享的部分</h3>
+          <h3>共享与生成</h3>
         </div>
         <ul>
-          <li>契约层：服务端发布 OpenAPI，两端生成 TS 类型与校验器</li>
-          <li>纯 TS 领域逻辑：状态机、格式化、错误码映射</li>
-          <li>UI 与路由不共享，只共享设计 token 与文案键</li>
+          <li>NestJS Swagger 产出 openapi.json 作为契约唯一真源</li>
+          <li>契约层生成 TS 类型与业务码枚举，两端以哈希校验同步</li>
+          <li>领域逻辑纯 TS 复用；UI 与路由不共享</li>
         </ul>
       </div>
 
       <div class="card">
         <div class="card-header">
           <div class="card-dot amber"></div>
-          <h3>假设与待验证</h3>
+          <h3>待确认</h3>
         </div>
         <ul>
-          <li>an.qingli.web 无读取权限，其 Vue 3 蒸汽模式启用方式未知</li>
-          <li>服务端技术栈、数据库与部署形态尚未决定</li>
-          <li>小程序没有蒸汽模式，能力差异需条件编译隔离</li>
+          <li>Web 是否需要 SEO / SSR（决定鉴权是否改 Cookie）</li>
+          <li>首发平台是否只有 Android</li>
+          <li>服务端仓库位置、部署形态与 MySQL 托管方式</li>
         </ul>
       </div>
 
@@ -5670,9 +5670,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <h3>鉴权要点</h3>
         </div>
         <ul>
-          <li>短期 access token + 可撤销 refresh token，网关统一校验</li>
-          <li>App 与小程序令牌进本地加密存储，Web 端另行评估 Cookie</li>
-          <li>验证码与令牌黑名单落在会话缓存</li>
+          <li>access JWT 15 分钟 + refresh 30 天轮换，落库只存哈希</li>
+          <li>refresh 按 family 追踪，检测重放即撤销整条链</li>
+          <li>验证码与 access 黑名单放 Redis</li>
         </ul>
       </div>
     </div>

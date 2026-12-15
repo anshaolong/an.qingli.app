@@ -1,0 +1,1222 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>清砾双端架构设计 v0.2</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --panel:#ffffff; --ink:#151a21; --ink-2:#3d4652; --ink-3:#6a7482;
+    --line:#e3e7ec; --line-2:#eef1f5;
+    --accent:#0f766e; --accent-soft:#e6f4f2;
+    --warn:#b45309; --warn-soft:#fdf3e3;
+    --risk:#b91c1c; --risk-soft:#fdeced;
+    --info:#1d4ed8; --info-soft:#eaeffd;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font:15px/1.75 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{display:grid; grid-template-columns:264px minmax(0,1fr); max-width:1440px; margin:0 auto;}
+  nav{
+    position:sticky; top:0; align-self:start; height:100vh; overflow:auto;
+    padding:28px 18px 40px 26px; border-right:1px solid var(--line); background:#fbfcfd;
+  }
+  nav .brand{font-size:13px; letter-spacing:.14em; text-transform:uppercase; color:var(--ink-3); margin-bottom:6px}
+  nav .ver{font-size:20px; font-weight:700; margin:0 0 4px}
+  nav .date{font-size:12px; color:var(--ink-3); margin-bottom:18px}
+  nav ol{list-style:none; margin:0; padding:0; font-size:13.5px}
+  nav ol li{margin:2px 0}
+  nav a{color:var(--ink-2); text-decoration:none; display:block; padding:4px 8px; border-radius:6px}
+  nav a:hover{background:var(--accent-soft); color:var(--accent)}
+  main{padding:44px 56px 96px; min-width:0}
+  header.doc{border-bottom:1px solid var(--line); padding-bottom:26px; margin-bottom:34px}
+  header.doc h1{font-size:31px; line-height:1.3; margin:0 0 10px; letter-spacing:-.01em}
+  header.doc p.lead{font-size:16px; color:var(--ink-2); margin:0 0 16px; max-width:74ch}
+  .metabar{display:flex; flex-wrap:wrap; gap:8px 18px; font-size:13px; color:var(--ink-3)}
+  .metabar b{color:var(--ink-2); font-weight:600}
+  section{margin:0 0 46px; scroll-margin-top:18px}
+  h2{font-size:22px; margin:0 0 6px; letter-spacing:-.005em; padding-top:6px}
+  h2 .num{color:var(--accent); font-variant-numeric:tabular-nums; margin-right:10px; font-weight:700}
+  h2 + .sub{color:var(--ink-3); font-size:13.5px; margin:0 0 18px}
+  h3{font-size:16.5px; margin:28px 0 8px}
+  h4{font-size:14.5px; margin:20px 0 6px; color:var(--ink-2)}
+  p{margin:10px 0; max-width:86ch}
+  ul,ol{margin:10px 0; padding-left:22px; max-width:86ch}
+  li{margin:5px 0}
+  a{color:var(--accent)}
+  code{font-family:var(--mono); font-size:.88em; background:#f1f3f6; padding:1px 5px; border-radius:4px; color:#22303c}
+  pre{background:#11161d; color:#e6edf3; padding:16px 18px; border-radius:10px; overflow:auto; font-size:12.6px; line-height:1.6; margin:14px 0}
+  pre code{background:none; padding:0; color:inherit; font-size:1em}
+  table{border-collapse:collapse; width:100%; margin:14px 0; font-size:13.4px; background:var(--panel); border:1px solid var(--line); border-radius:8px; overflow:hidden}
+  th,td{text-align:left; padding:9px 12px; border-bottom:1px solid var(--line-2); vertical-align:top}
+  th{background:#f4f6f9; font-weight:600; color:var(--ink-2); font-size:12.8px; white-space:nowrap}
+  tr:last-child td{border-bottom:none}
+  td,td code{overflow-wrap:anywhere}
+  .badge{display:inline-block; font-size:11.5px; line-height:1.5; padding:1px 7px; border-radius:999px; vertical-align:1px; white-space:nowrap; font-weight:600}
+  .b-fact{background:var(--accent-soft); color:var(--accent)}
+  .b-assume{background:var(--warn-soft); color:var(--warn)}
+  .b-todo{background:var(--info-soft); color:var(--info)}
+  .b-risk{background:var(--risk-soft); color:var(--risk)}
+  .b-new{background:#eef2ff; color:#4338ca}
+  .callout{border:1px solid var(--line); border-left:3px solid var(--accent); background:var(--panel); padding:14px 18px; border-radius:0 8px 8px 0; margin:16px 0}
+  .callout.warn{border-left-color:var(--warn)}
+  .callout.risk{border-left-color:var(--risk)}
+  .callout p:first-child{margin-top:0} .callout p:last-child{margin-bottom:0}
+  .card{border:1px solid var(--line); background:var(--panel); border-radius:10px; padding:16px 18px}
+  figure{margin:18px 0}
+  figure iframe{width:100%; height:660px; border:1px solid var(--line); border-radius:10px; background:#fff}
+  figcaption{font-size:12.8px; color:var(--ink-3); margin-top:8px}
+  .kpi{display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin:18px 0}
+  .kpi div{border:1px solid var(--line); background:var(--panel); border-radius:10px; padding:12px 14px}
+  .kpi span{display:block; font-size:12px; color:var(--ink-3)}
+  .kpi b{font-size:18px; display:block; margin-top:2px}
+  footer{border-top:1px solid var(--line); padding-top:18px; color:var(--ink-3); font-size:12.8px}
+  .toc-note{font-size:12px; color:var(--ink-3); margin-top:16px; line-height:1.6}
+  .new{font-size:11px; color:#4338ca; background:#eef2ff; border-radius:4px; padding:0 5px; margin-left:6px; vertical-align:2px}
+  @media (max-width:1080px){
+    .wrap{grid-template-columns:1fr}
+    nav{position:static; height:auto; border-right:none; border-bottom:1px solid var(--line)}
+    main{padding:28px 20px 72px}
+    .kpi{grid-template-columns:1fr 1fr}
+  }
+  @media print{
+    nav{display:none}
+    .wrap{display:block}
+    main{padding:0}
+    body{background:#fff; font-size:11pt}
+    h2{page-break-after:avoid}
+    pre,table,figure{page-break-inside:avoid}
+    figure iframe{height:520px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav>
+  <div class="brand">Qingli · 架构</div>
+  <p class="ver">双端架构设计 v0.2</p>
+  <div class="date">2026-12-15 · 基线 an.qingli.app@5117903</div>
+  <ol>
+    <li><a href="#s0">0 · 摘要与修订记录</a></li>
+    <li><a href="#s1">1 · 现状核对</a></li>
+    <li><a href="#s2">2 · 蒸汽模式能力边界</a></li>
+    <li><a href="#s3">3 · 总体架构</a></li>
+    <li><a href="#s4">4 · 应用端模块划分</a></li>
+    <li><a href="#s5">5 · Web 端脚手架</a></li>
+    <li><a href="#s6">6 · 共享代码与契约层</a></li>
+    <li><a href="#s7">7 · 服务端分层与模块</a></li>
+    <li><a href="#s8">8 · MySQL 数据模型</a></li>
+    <li><a href="#s9">9 · ORM 与迁移</a></li>
+    <li><a href="#s10">10 · 接口契约与业务码</a></li>
+    <li><a href="#s11">11 · 鉴权与令牌轮换</a></li>
+    <li><a href="#s12">12 · 环境配置与部署</a></li>
+    <li><a href="#s13">13 · CI 方案</a></li>
+    <li><a href="#s14">14 · 构建与发布</a></li>
+    <li><a href="#s15">15 · 关键取舍</a></li>
+    <li><a href="#s16">16 · 风险登记</a></li>
+    <li><a href="#s17">17 · 待验证清单</a></li>
+    <li><a href="#s18">18 · 下一步</a></li>
+    <li><a href="#s19">19 · 附录</a></li>
+  </ol>
+  <p class="toc-note">标注约定：<br>
+    <span class="badge b-fact">已核对</span> 仓库/团队知识/官方文档可验证<br>
+    <span class="badge b-assume">假设</span> 依据不足，需确认<br>
+    <span class="badge b-todo">待验证</span> 有明确验证动作<br>
+    <span class="badge b-risk">风险</span> 需决策或缓解
+  </p>
+</nav>
+
+<main>
+<header class="doc">
+  <h1>清砾双端架构设计 v0.2</h1>
+  <p class="lead">应用端 an.qingli.app（uni-app x 蒸汽模式，App + 小程序）、Web 端 an.qingli.web（Vue 3 蒸汽模式，空仓库待初始化）与服务端（<b>Node.js / NestJS + MySQL</b>）的模块边界、契约层、数据模型、鉴权、部署与 CI 方案。</p>
+  <div class="metabar">
+    <span><b>版本</b> v0.2（服务端选型后修订）</span>
+    <span><b>基线</b> an.qingli.app @ 51179038dccd29233ac73879b3aafc2660cecafa</span>
+    <span><b>服务端</b> NestJS + MySQL 8（已定）</span>
+    <span><b>配套图</b> <a href="qingli-architecture.html">qingli-architecture.html</a></span>
+  </div>
+</header>
+
+<!-- ============ 0 ============ -->
+<section id="s0">
+  <h2><span class="num">0</span>摘要与修订记录</h2>
+  <p class="sub">v0.1 → v0.2 的变化，以及仍然悬而未决的事</p>
+
+  <h3>0.1 本版变更</h3>
+  <table>
+    <thead><tr><th>项</th><th>v0.1</th><th>v0.2</th></tr></thead>
+    <tbody>
+      <tr><td>服务端技术栈</td><td>待定</td><td><b>NestJS + MySQL 8 + TypeORM</b>，新增分层、模块划分、部署与 CI（§7、§12、§13）</td></tr>
+      <tr><td>数据模型</td><td>栈无关草案（字符串主键、ULID 倾向）</td><td>落地为 MySQL DDL：<code>utf8mb4_0900_ai_ci</code>、InnoDB、<code>BIGINT UNSIGNED</code> 主键、<code>DATETIME(3)</code> UTC、软删除与唯一索引冲突解法（§8）</td></tr>
+      <tr><td>ORM 与迁移</td><td>未涉及</td><td>TypeORM 0.3 + 单向递增迁移、<code>synchronize:false</code>、迁移与应用启动解耦（§9）</td></tr>
+      <tr><td>refresh token</td><td>只到「存哈希 + 轮换」</td><td>补全落库字段、family 重放检测、行锁轮换事务、清理策略（§11.3）</td></tr>
+      <tr><td>Web 端事实</td><td>「仓库无读取权限，无法访问」</td><td><b>更正：an.qingli.web 是空仓库、待初始化</b>，改为「先做脚手架」并给出验收标准（§5）</td></tr>
+      <tr><td>应用端事实</td><td>读到的是模板工程</td><td><b>确认：官方模板状态、仅启用 APP-ANDROID、无 package.json</b>，CI 需先补齐（§1、§13）</td></tr>
+      <tr><td>业务码体系</td><td>5 位码 + 示例</td><td>保留并扩展为按域分配的完整码表（§10.3）</td></tr>
+    </tbody>
+  </table>
+
+  <h3>0.2 结论摘要</h3>
+  <div class="kpi">
+    <div><span>方向一致性</span><b>一致</b></div>
+    <div><span>两端可复用能力</span><b>≈ 0</b></div>
+    <div><span>Web 端</span><b>空仓库待建</b></div>
+    <div><span>仍需拍板</span><b>2 项</b></div>
+  </div>
+  <ul>
+    <li><b>应用端</b>：<code>manifest.json</code> 已开启 <code>vapor</code>、<code>bytecode</code>、默认 <code>ts</code>，与既定方向一致；但全仓仍是官方模板（单次提交、一个 Hello 页、无 <code>package.json</code>），工程化能力为零。</li>
+    <li><b>小程序没有蒸汽模式</b>（官方文档明示）：一套代码可行，但共享代码必须以小程序能力为下限，否则持续返工。</li>
+    <li><b>Web 端为空仓库</b>：不是权限问题，而是尚未初始化。它当前<b>不是契约的消费方</b>，所以契约的第一次落地应先在「服务端 + 应用端」之间闭环，Web 脚手架建好后再接入。</li>
+    <li><b>服务端</b>：NestJS 单体（模块化）+ MySQL 8，ORM 用 TypeORM 0.3；<code>openapi.json</code> 由 Swagger 生成，作为两端契约的唯一真源。</li>
+    <li><b>仍待你决定</b>：① Web 端是否要做 SEO/SSR（决定鉴权是否改 Cookie、也决定 Web 脚手架形态）；② 首发平台是否只有 Android。本文对这两项只给条件化建议，不预设结论。</li>
+  </ul>
+
+  <div class="callout warn">
+    <p><b>一个前置假设需要确认</b> <span class="badge b-assume">假设</span>：团队已注册的仓库只有 an.qingli.app 与 an.qingli.web，<b>服务端代码放哪个仓库尚未确定</b>（新建 <code>an.qingli.api</code>？并入 app 仓的 <code>server/</code>？）。本文按「独立服务端仓库」描述 CI 与部署；若改为同仓，§13 的流水线需合并。</p>
+  </div>
+</section>
+
+<!-- ============ 1 ============ -->
+<section id="s1">
+  <h2><span class="num">1</span>现状核对</h2>
+  <p class="sub">只写文件与团队知识里能确认的事实</p>
+
+  <table>
+    <thead><tr><th>对象</th><th>事实</th><th>架构含义</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><code>manifest.json</code></td>
+        <td>appid <code>__UNI__18AEB27</code>；versionName <code>1.0.0</code>、versionCode <code>"100"</code>（字符串）；<code>uni-app-x.vapor=true</code>、<code>vapor-render-target=bytecode</code>、<code>vapor-default-script-lang=ts</code>、<code>styleIsolationVersion="2"</code>；<code>mp-weixin.appid</code> 为空</td>
+        <td>蒸汽模式已开启且为默认档位；小程序发行前必须补 AppID；versionCode 官方定义为整数，建议改整数 <span class="badge b-todo">待验证</span></td>
+      </tr>
+      <tr>
+        <td><code>pages.json</code></td>
+        <td>仅 <code>pages/index/index</code>；标题仍是 <code>uni-app x</code>；<code>uniIdRouter: {}</code> 空节点</td>
+        <td>无业务路由；<code>uniIdRouter</code> 可作为登录态路由拦截的既有钩子，但未配置 <span class="badge b-assume">假设</span></td>
+      </tr>
+      <tr>
+        <td><code>platformConfig.json</code></td>
+        <td><code>targets: ["APP-ANDROID"]</code></td>
+        <td><b>确认当前只启用 Android</b>；若首发要覆盖 iOS/鸿蒙需先确认该配置语义 <span class="badge b-todo">待验证</span></td>
+      </tr>
+      <tr>
+        <td><code>App.uvue</code></td>
+        <td><code>&lt;script setup&gt;</code>；<code>#ifdef APP-ANDROID || APP-HARMONY</code> 包裹返回键退出</td>
+        <td>已在用条件编译治理平台差异，作为本项目既有范式沿用</td>
+      </tr>
+      <tr>
+        <td><code>main.ts</code></td>
+        <td><code>createSSRApp(App)</code> 导出 <code>createApp()</code></td>
+        <td>应用级初始化（登录态恢复、全局错误）落点</td>
+      </tr>
+      <tr>
+        <td><code>pages/index/index.uvue</code></td>
+        <td>模板内容（logo + <code>ref('Hello')</code>）</td>
+        <td>可直接整页替换</td>
+      </tr>
+      <tr>
+        <td><code>uni.scss</code> / <code>static/logo.png</code></td>
+        <td>uni-app 内置 SCSS 变量；模板 logo</td>
+        <td>SCSS 可用；设计 token 建议自建文件覆盖，不复用这套旧变量</td>
+      </tr>
+      <tr>
+        <td><code>index.html</code></td>
+        <td>含 <code>#app</code> 挂载点与 <code>script src="/main"</code></td>
+        <td>本仓具备 H5 编译入口；对外站点由独立 Web 仓负责，需避免两套 Web 产物并存 <span class="badge b-assume">假设</span></td>
+      </tr>
+      <tr>
+        <td>依赖与脚本</td>
+        <td><b>无 <code>package.json</code>、无 lockfile、无 <code>node_modules</code>、无 vite 配置</b></td>
+        <td>不能 <code>npm install</code>，无 lint/单测/构建脚本；构建依赖 HBuilderX。CI 必须先补齐工程化能力（§13.2）</td>
+      </tr>
+      <tr>
+        <td>Git</td>
+        <td>单次提交 <code>5117903</code>，origin <code>github.com/anshaolong/an.qingli.app</code></td>
+        <td>无历史可参考架构意图</td>
+      </tr>
+      <tr>
+        <td><b>an.qingli.web</b></td>
+        <td><b>空仓库，待初始化</b>（团队知识已更正，非权限问题）</td>
+        <td>Web 端一切设计都是「待建」，需先产出脚手架并验收（§5）</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout">
+    <p><b>核对小结：</b>技术方向与配置一致；应用端是模板、Web 端是空仓库，两者都处于「从零」状态。因此本版把重心放在<b>可先落地的服务端与契约</b>上——它不依赖任何尚不存在的客户端代码。</p>
+  </div>
+</section>
+
+<!-- ============ 2 ============ -->
+<section id="s2">
+  <h2><span class="num">2</span>蒸汽模式能力边界</h2>
+  <p class="sub">约束来源，决定共享代码的写法</p>
+
+  <h3>2.1 平台支持矩阵</h3>
+  <table>
+    <thead><tr><th>目标</th><th>蒸汽模式</th><th>最低工具链</th><th>影响</th></tr></thead>
+    <tbody>
+      <tr><td>Android</td><td>支持</td><td>HBuilderX 5.21+</td><td>当前唯一启用目标（<code>APP-ANDROID</code>）</td></tr>
+      <tr><td>iOS / 鸿蒙</td><td>支持</td><td>5.11+ / 5.0+</td><td>同一份 uvue 代码即可，但需先决定是否纳入首发</td></tr>
+      <tr><td>Web（uni-app x 编译）</td><td>支持（Vue Vapor 渲染）</td><td>5.41+</td><td>与「独立 Web 仓」是两条路，二选一（§5.1）</td></tr>
+      <tr><td>小程序（微信/支付宝/百度/抖音）</td><td><b>不支持</b></td><td>—</td><td>能力下限所在；按 JS 运行时编译</td></tr>
+    </tbody>
+  </table>
+  <p><span class="badge b-fact">已核对</span> 来源：DCloud《蒸汽模式》。蒸汽模式最低 Android 6（VDOM 为 Android 5）。</p>
+
+  <h3>2.2 编码约束（直接影响应用端模块设计）</h3>
+  <table>
+    <thead><tr><th>约束</th><th>后果</th><th>对策</th></tr></thead>
+    <tbody>
+      <tr><td>仅组合式 API + <code>&lt;script setup&gt;</code>；无选项式、<code>mixins</code>、<code>app.mixin()</code></td><td>选项式写法与依赖它的库不可用</td><td>统一 <code>script setup</code>；复用逻辑写 <code>composables</code></td></tr>
+      <tr><td>无虚拟 DOM：不支持 <code>render()</code>、<code>h()</code>、返回 VNode 的 JSX/TSX</td><td>vdom 时代的 UI 库不可用</td><td>只用 <code>uni-ui x</code> 或自研组件</td></tr>
+      <tr><td>不支持 <code>globalProperties</code>、<code>$watch()</code>、<code>$forceUpdate()</code>、<code>v-memo</code></td><td>「全局 $http / $store」写法失效</td><td>模块导入 + 组合式函数；<code>main.ts</code> 只做初始化</td></tr>
+      <tr><td>插槽不能用 <code>slots.default()</code> 判空（App 的 <code>useSlots()</code> 仅能判断存在）</td><td>「空状态占位」封装失效</td><td>显式传布尔属性，或在组件内用 <code>&lt;slot/&gt;</code> + CSS 控制</td></tr>
+      <tr><td>自定义指令：App 暂不支持；Web 仅函数式 Vapor 指令</td><td>按钮权限、防抖指令方案不可行</td><td>下沉为组合式函数与组件属性</td></tr>
+      <tr><td>动态导入：Android/iOS 蒸汽模式与小程序均不支持（Web 支持）</td><td>不能按需分包加载模块</td><td>用 <code>pages.json</code> 分包 + 静态导入</td></tr>
+      <tr><td>三方插件需专门适配，声明「支持 Vue 3」≠ 支持蒸汽模式</td><td>选型面窄</td><td>建立依赖准入清单，双端冒烟后再引入</td></tr>
+    </tbody>
+  </table>
+  <p><span class="badge b-fact">已核对</span> 脚本：HBuilderX 5.31 起 <code>lang</code> 可取 <code>uts/ts/js</code>；本仓默认 <b>ts</b>（类型运行时擦除）。<b>不要手动写 <code>lang="uts"</code></b>，除非确有原生强类型需求。</p>
+
+  <h3>2.3 Web 端（Vue 3 蒸汽模式）</h3>
+  <ul>
+    <li><span class="badge b-fact">已核对</span> Vue 3.6 已发布，Vapor 为<b>按组件 opt-in</b> 的编译策略，仅支持组合式，支持 API 子集，不支持选项式。</li>
+    <li><span class="badge b-fact">已核对</span> Vapor 与 VDOM 组件可共存，跨渲染模式嵌套需安装 <code>vaporInteropPlugin</code>；因此「老组件/三方库走 VDOM、新页面走 Vapor」是可行渐进路径。</li>
+    <li><span class="badge b-todo">待验证</span> an.qingli.web 为空仓库，Vue 版本、Vapor 启用粒度、UI 库、是否 SSR 全部未定（§5）。</li>
+  </ul>
+</section>
+
+<!-- ============ 3 ============ -->
+<section id="s3">
+  <h2><span class="num">3</span>总体架构</h2>
+  <p class="sub">一张图 + 请求路径</p>
+
+  <figure>
+    <iframe src="qingli-architecture.html" title="清砾双端整体架构图 v0.2" loading="lazy"></iframe>
+    <figcaption>交互式架构图（可缩放/切主题/导出）。单独打开：<a href="qingli-architecture.html">qingli-architecture.html</a>。橙色虚线为构建期依赖，绿/红实线为运行期请求。</figcaption>
+  </figure>
+
+  <h3>3.1 分层职责</h3>
+  <table>
+    <thead><tr><th>层</th><th>运行位置</th><th>职责</th><th>不做什么</th></tr></thead>
+    <tbody>
+      <tr><td>表现层</td><td>客户端</td><td>页面、组件、交互状态、平台差异适配</td><td>不拼 URL、不处理令牌刷新细节</td></tr>
+      <tr><td>应用层（<code>composables</code>）</td><td>客户端</td><td>用例编排：登录、列表加载、表单提交、错误呈现</td><td>不写平台分支（下沉到 <code>platform/</code>）</td></tr>
+      <tr><td>领域层（纯 TS）</td><td>客户端（可三端共用）</td><td>实体类型、状态机、校验、格式化、错误码映射</td><td>不依赖 <code>uni.*</code>、不依赖 DOM</td></tr>
+      <tr><td>数据访问层</td><td>客户端</td><td>HTTP 客户端、拦截器、令牌存取、缓存</td><td>不含业务规则</td></tr>
+      <tr><td>平台适配层</td><td>客户端</td><td><code>uni.*</code> 封装与条件编译</td><td>不向业务层泄漏平台细节</td></tr>
+      <tr><td>接入层</td><td>服务端</td><td>TLS 终止、路由、限流、统一鉴权、trace 注入</td><td>不写业务逻辑</td></tr>
+      <tr><td>应用服务层（Nest Service）</td><td>服务端</td><td>用例、事务边界、权限判定、DTO ↔ 实体映射</td><td>不直接操作 <code>Request/Response</code></td></tr>
+      <tr><td>数据访问层（Repository）</td><td>服务端</td><td>TypeORM 查询、索引友好的 SQL</td><td>不写业务规则、不返回实体给控制器</td></tr>
+      <tr><td>存储</td><td>服务端</td><td>MySQL 8（主数据）、Redis（验证码 / access 黑名单）、对象存储（文件）</td><td>—</td></tr>
+    </tbody>
+  </table>
+
+  <h3>3.2 端到端请求路径</h3>
+  <pre><code>客户端页面
+  → composables/useXxx
+    → data/request()            注入 Authorization: Bearer &lt;access&gt;
+      → Nginx（TLS、限流、trace_id 注入）
+        → NestJS：ValidationPipe → Guard(access 校验) → Controller → Service(事务)
+          → Repository → MySQL 8
+          → （需要时）Redis：验证码校验 / access 黑名单 / 限流计数
+          → （异步）审计日志写入 audit_log</code></pre>
+  <p>约定：<b>登录与刷新也走同一入口</b>（图中 gateway→auth 的「登录 / 刷新」边），限流、人机校验、审计都收敛在这一个点上，不在客户端直连鉴权。</p>
+</section>
+
+<!-- ============ 4 ============ -->
+<section id="s4">
+  <h2><span class="num">4</span>应用端模块划分（an.qingli.app）</h2>
+  <p class="sub">一套 uvue 代码出 App + 小程序，差异用条件编译与适配层隔离</p>
+
+  <h3>4.1 目录结构</h3>
+  <pre><code>an.qingli.app/
+├─ pages/                 # 主包页面（首屏、登录）
+├─ pages-sub/             # 分包（小程序主包体积约束；动态导入不可用只能靠分包）
+├─ components/            # 展示组件，只接 props / 抛事件
+├─ composables/           # useAuth / useList / useForm
+├─ domain/                # 纯 TS：实体、状态机、校验、格式化、错误码映射
+├─ data/                  # request 封装、拦截器、DTO ↔ 领域模型映射
+├─ platform/              # storage / net / device / share，含 #ifdef
+├─ contract/              # 生成产物：API 类型、业务码枚举（禁止手改）
+├─ styles/                # design tokens（SCSS）与全局公共样式
+├─ static/                # 图片/字体/音视频（编译器整体拷贝）
+├─ uni_modules/           # 蒸汽模式兼容的组件
+├─ pages.json  manifest.json  platformConfig.json  uni.scss
+└─ package.json           # 【待补】lint / 单测 / 契约同步脚本（支持性见 §13.2）</code></pre>
+
+  <div class="callout">
+    <p><b>两条编译硬规则</b>：① 参与编译的 <code>.ts/.uvue/.scss</code> 绝不能放进 <code>static/</code>（会被打进包体两次并触发重复热更新）；② 变量拼接路径的静态资源不会被识别，图片必须放 <code>static/</code> 并用绝对路径引用。</p>
+  </div>
+
+  <h3>4.2 边界规则</h3>
+  <table>
+    <thead><tr><th>规则</th><th>说明</th><th>违反后果</th></tr></thead>
+    <tbody>
+      <tr><td>页面不直接调用 <code>uni.request</code></td><td>必须经 <code>data/request</code></td><td>令牌、重试、错误处理四处扩散，两端行为分叉</td></tr>
+      <tr><td><code>domain/</code> 禁止 import <code>uni.*</code> 与 <code>.uvue</code></td><td>保证可单测、可原样复制到 Web / 服务端共享</td><td>共享层失效</td></tr>
+      <tr><td>平台差异只出现在 <code>platform/</code> 与页面级 <code>#ifdef</code></td><td>优先能力查询，其次编译期分支</td><td>条件编译碎片化，无法回归</td></tr>
+      <tr><td>组件不感知登录态</td><td>由页面控制</td><td>登录态泄漏到展示层</td></tr>
+    </tbody>
+  </table>
+
+  <h3>4.3 App 与小程序差异清单</h3>
+  <table>
+    <thead><tr><th>能力</th><th>App（蒸汽模式）</th><th>小程序</th><th>策略</th></tr></thead>
+    <tbody>
+      <tr><td>渲染</td><td>原生渲染管线 + 字节码</td><td>JS 运行时 + 小程序渲染层</td><td>只用两端都稳的组件；<code>list-view</code> 等 App 专属组件降级</td></tr>
+      <tr><td>拍平优化</td><td>支持，但有 CSS 限制（无 z-index 等）</td><td>无此概念</td><td>不依赖拍平做视觉</td></tr>
+      <tr><td>wgt 热更新</td><td>支持（zstd + sha256 验签）</td><td>不支持</td><td>发布节奏按小程序审核周期排</td></tr>
+      <tr><td>令牌存放</td><td>可用平台安全存储（API 待验证）</td><td><code>uni.setStorage*</code>，不抗逆向</td><td>按端区分 refresh 有效期与设备绑定强度</td></tr>
+      <tr><td>动态导入</td><td>不支持</td><td>不支持</td><td>统一分包</td></tr>
+    </tbody>
+  </table>
+  <p><span class="badge b-todo">待验证</span> uni-app x 是否提供 Keychain/Keystore 级安全存储 API；确认前按「加密后写入本地存储」降级实现，不写进对外承诺。</p>
+</section>
+
+<!-- ============ 5 ============ -->
+<section id="s5">
+  <h2><span class="num">5</span>Web 端脚手架（an.qingli.web）</h2>
+  <p class="sub">空仓库，先建骨架再谈架构</p>
+
+  <div class="callout warn">
+    <p><span class="badge b-fact">已核对</span> an.qingli.web 当前是<b>空仓库</b>，没有代码可评审。<b>不存在「读取权限」问题</b>——v0.1 的表述已更正。因此本节给的是「脚手架要建成什么样」而不是「现状如何」。</p>
+  </div>
+
+  <h3>5.1 先决定一件事：Web 由谁产出</h3>
+  <table>
+    <thead><tr><th>路线</th><th>做法</th><th>优点</th><th>代价</th><th>何时选</th></tr></thead>
+    <tbody>
+      <tr><td>A. 独立 Vue 3 仓库（当前方向）</td><td>Vite + Vue 3 + TS 自建</td><td>可用完整 DOM 生态、SSR/SEO、富交互库；不受 uvue CSS 子集约束</td><td>页面写两遍，靠契约与领域层同步</td><td>Web 是正式对外站点</td></tr>
+      <tr><td>B. uni-app x 同仓出 Web</td><td>HBuilderX 5.41+ 发行 Web（Vue Vapor 渲染）</td><td>一套代码全平台</td><td>受 uvue 组件与 CSS 子集限制</td><td>Web 只是「能用就行」</td></tr>
+    </tbody>
+  </table>
+  <p>本文按 A 设计。<b>若后续改用 B，§5、§6、§13.4 需重写</b>，其余章节（服务端、数据模型、鉴权）不受影响。</p>
+
+  <h3>5.2 脚手架清单（A 路线）</h3>
+  <pre><code>an.qingli.web/
+├─ src/
+│  ├─ main.ts              # 入口；若启用 Vapor，按选定方式挂载（必要时 vaporInteropPlugin）
+│  ├─ App.vue
+│  ├─ router/              # 路由 + 登录态守卫（首屏前完成静默刷新，避免闪烁）
+│  ├─ stores/              # 状态（Pinia 为建议值，待确认）
+│  ├─ views/  components/
+│  ├─ composables/
+│  ├─ domain/              # 与服务端/应用端同源的纯 TS 逻辑
+│  ├─ api/                 # request 封装 + 拦截器（对齐 §10 响应包）
+│  ├─ contract/            # 生成产物（与 an.qingli.app 同一份）
+│  └─ styles/tokens.css
+├─ index.html  vite.config.ts  tsconfig.json
+├─ .eslintrc / .prettierrc / .editorconfig
+└─ package.json（含 lint / typecheck / test / build 脚本）</code></pre>
+
+  <h3>5.3 脚手架验收标准</h3>
+  <ul>
+    <li>☐ <code>npm ci &amp;&amp; npm run build</code> 在干净环境可通过，产物可静态托管</li>
+    <li>☐ 路由守卫能在首屏渲染前完成「无感刷新」，未登录跳转正确</li>
+    <li>☐ <code>api/</code> 已按 §10 统一响应包与业务码实现拦截器（401 自动刷新一次后重放请求）</li>
+    <li>☐ <code>contract/</code> 接入同步脚本，哈希不一致时构建失败</li>
+    <li>☐ ESLint + Prettier + TS 严格模式；<code>npm run lint</code> 零告警</li>
+    <li>☐ 至少 1 条端到端冒烟（登录 → 读取 /me）</li>
+  </ul>
+
+  <h3>5.4 Vapor 启用策略（建议，待确认）</h3>
+  <ol>
+    <li><b>默认不全局强制</b>：先用普通 VDOM 把骨架跑通，再按目录逐步切 Vapor。</li>
+    <li><b>渐进启用</b>：新页面/新组件用 Vapor，既有组件与三方 UI 库保持 VDOM，用 <code>vaporInteropPlugin</code> 互操作。</li>
+    <li><b>红线</b>：Vapor 组件内不得出现选项式 API、<code>render()</code>、<code>h()</code>、<code>v-memo</code>（与 §2.2 同一套约束）。</li>
+  </ol>
+  <p><b>不替你决定</b>的两项，见 §17 的 V5/V6：<b>是否做 SEO/SSR</b>（决定是否引入 SSR 框架、鉴权是否改 HttpOnly Cookie）、<b>UI 组件库选型</b>（若引入重度依赖 VDOM 的库，Vapor 只能局部启用）。</p>
+</section>
+
+<!-- ============ 6 ============ -->
+<section id="s6">
+  <h2><span class="num">6</span>共享代码与契约层</h2>
+  <p class="sub">哪些能共享、怎么同步、如何防漂移</p>
+
+  <h3>6.1 三档共享边界</h3>
+  <table>
+    <thead><tr><th>档位</th><th>内容</th><th>共享</th><th>理由</th></tr></thead>
+    <tbody>
+      <tr><td>① 契约</td><td><code>openapi.json</code> 派生的 TS 类型、业务码枚举、错误文案键</td><td><b>完全共享</b></td><td>纯类型与常量，无平台运行时依赖</td></tr>
+      <tr><td>② 领域逻辑</td><td>实体校验、状态机、金额/时间格式化、错误码 → 文案</td><td><b>共享（纯 TS 子集）</b></td><td>不碰 DOM、不碰 <code>uni.*</code>、不碰 Nest 装饰器</td></tr>
+      <tr><td>③ 展示层</td><td>页面、组件、样式</td><td><b>不共享</b></td><td>uvue 组件体系 ≠ Web DOM；强行共享会同时拉低两端质量</td></tr>
+    </tbody>
+  </table>
+
+  <h3>6.2 契约流水线</h3>
+  <pre><code>NestJS（DTO + @nestjs/swagger）
+   │  CI: 启动应用 → 导出 openapi.json（提交为 artifact / 入 contract 仓）
+   ▼
+openapi.json  ←─ 唯一真源（禁止手改生成物）
+   │  openapi-typescript（或等价生成器）
+   ▼
+contract/{types.ts, error-codes.ts, client.ts}
+   │  同步脚本：复制 + 写入 {源 commit, 生成时间, sha256} 头
+   ├──────────────► an.qingli.app/contract/
+   └──────────────► an.qingli.web/src/contract/
+                     两端 CI 校验哈希一致，不一致即失败</code></pre>
+  <ul>
+    <li><b>为什么不用 npm 包</b>：an.qingli.app 无 <code>package.json</code>，<b>能否消费 <code>node_modules</code> 尚未验证</b> <span class="badge b-todo">待验证</span>；在验证前，复制式同步是零风险方案。</li>
+    <li><b>防漂移</b>：生成物头部写入源 commit 与哈希；<code>contract/</code> 禁止手工编辑；CI 双向比对。</li>
+    <li><b>演进</b>：若验证 uni-app x 支持 npm 依赖，升级为私有 registry 包，导入路径不变。</li>
+    <li><b>Web 尚未初始化</b>：第一阶段只需「服务端 ↔ 应用端」闭环，Web 脚手架通过验收后再接入，避免空转。</li>
+  </ul>
+
+  <h3>6.3 设计 token</h3>
+  <p>单一 <code>tokens.json</code>（颜色/字号/间距/圆角）生成两份产物：应用端 <code>styles/_tokens.scss</code>、Web 端 <code>tokens.css</code>（CSS 变量）。<b>只共享度量，不共享组件</b>——uvue 的 CSS 是 Web 子集，反向共享必然踩到不支持属性。</p>
+</section>
+
+<!-- ============ 7 ============ -->
+<section id="s7">
+  <h2><span class="num">7</span>服务端分层与模块划分<span class="new">新增</span></h2>
+  <p class="sub">NestJS 单体、模块化组织，契约与错误处理在框架层统一</p>
+
+  <h3>7.1 技术栈</h3>
+  <table>
+    <thead><tr><th>项</th><th>选择</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td>运行时</td><td>Node.js 22 LTS <span class="badge b-assume">假设</span></td><td>具体大版本请在服务端仓库初始化时锁定，并写进 <code>.nvmrc</code> / <code>engines</code></td></tr>
+      <tr><td>框架</td><td>NestJS 11（当前主线）<span class="badge b-todo">待验证</span></td><td>版本以初始化时官方最新稳定版为准，不在本文硬编码</td></tr>
+      <tr><td>HTTP 适配器</td><td>默认 Express</td><td>除非有明确的性能诉求，不引入 Fastify（生态与中间件兼容性优先）</td></tr>
+      <tr><td>数据库</td><td>MySQL 8.0+（建议 8.4 LTS）</td><td>InnoDB、<code>utf8mb4</code></td></tr>
+      <tr><td>ORM</td><td>TypeORM 0.3</td><td>见 §9 的选型对比</td></tr>
+      <tr><td>缓存</td><td>Redis 7 <span class="badge b-assume">假设</span></td><td>仅用于验证码、access 黑名单、限流计数；不作为主数据存储</td></tr>
+      <tr><td>校验</td><td><code>class-validator</code> + <code>class-transformer</code></td><td>与 Nest 的 DTO 模式一致，且能自动生成 OpenAPI schema</td></tr>
+      <tr><td>文档</td><td><code>@nestjs/swagger</code></td><td>产出 <code>openapi.json</code>，即契约真源（§6.2）</td></tr>
+      <tr><td>日志</td><td>pino（<code>nestjs-pino</code>）</td><td>JSON 结构化日志，带 <code>trace_id</code></td></tr>
+    </tbody>
+  </table>
+
+  <h3>7.2 目录与分层</h3>
+  <pre><code>server/
+├─ src/
+│  ├─ main.ts                 # bootstrap：helmet、CORS 白名单、全局管道/过滤器、优雅停机
+│  ├─ app.module.ts
+│  ├─ config/                 # @nestjs/config + zod 校验（缺配置即启动失败）
+│  ├─ common/
+│  │  ├─ filters/             # 全局异常过滤器 → 统一响应包
+│  │  ├─ interceptors/        # 响应包装、耗时、trace
+│  │  ├─ guards/              # access 令牌校验、scope 校验
+│  │  ├─ pipes/  decorators/  # 自定义校验与 @CurrentUser()
+│  │  └─ errors/              # 业务码枚举与 BizException
+│  ├─ infra/
+│  │  ├─ database/            # DataSource、连接池、事务辅助（runInTransaction）
+│  │  ├─ cache/               # Redis 客户端封装
+│  │  └─ adapters/            # 短信、对象存储、时钟（可 mock）
+│  ├─ modules/
+│  │  ├─ auth/                # 验证码、登录、刷新、登出、守卫
+│  │  ├─ user/                # 账号与资料
+│  │  ├─ device/              # 设备与登录设备管理
+│  │  ├─ app-version/         # 版本检查 / wgt 提示
+│  │  └─ upload/              # 直传签名
+│  └─ migrations/             # TypeORM 迁移（§9）
+├─ test/                      # e2e（Testcontainers 或 service container）
+└─ package.json</code></pre>
+
+  <h3>7.3 模块职责</h3>
+  <table>
+    <thead><tr><th>模块</th><th>对外端点</th><th>核心职责</th><th>依赖</th></tr></thead>
+    <tbody>
+      <tr><td><code>auth</code></td><td><code>/auth/*</code></td><td>验证码签发与校验、登录、令牌签发/轮换/撤销、重放检测、守卫</td><td><code>user</code>、<code>device</code>、Redis</td></tr>
+      <tr><td><code>user</code></td><td><code>/me</code></td><td>账号状态、资料读写、scope 计算</td><td><code>auth</code>（仅取当前用户上下文）</td></tr>
+      <tr><td><code>device</code></td><td><code>/me/devices</code></td><td>设备登记、最后活跃时间、远程下线</td><td><code>auth</code></td></tr>
+      <tr><td><code>app-version</code></td><td><code>/app/version</code></td><td>按 platform + versionCode 返回最新版本与 wgt 信息</td><td>对象存储</td></tr>
+      <tr><td><code>upload</code></td><td><code>/uploads/policy</code></td><td>生成直传签名，限定类型/大小/前缀</td><td>对象存储适配器</td></tr>
+    </tbody>
+  </table>
+  <p>首版保持<b>单体 + 模块边界</b>：模块之间只能通过公开 Service 方法交互，禁止跨模块 import 对方的 Repository 或 Entity。<b>不引入微服务</b>——当前规模下分布式事务与运维成本远超收益。</p>
+
+  <h3>7.4 横切关注点（框架层一次性解决）</h3>
+  <table>
+    <thead><tr><th>关注点</th><th>实现</th><th>要点</th></tr></thead>
+    <tbody>
+      <tr><td>入参校验</td><td><code>ValidationPipe</code>（<code>whitelist</code>、<code>forbidNonWhitelisted</code>、<code>transform</code>）</td><td>多余字段直接 400，避免「客户端悄悄传了 status」这类漏洞</td></tr>
+      <tr><td>统一响应</td><td><code>TransformInterceptor</code> + <code>BizExceptionFilter</code></td><td>输出 §10.2 的 <code>{code,message,data,trace_id}</code></td></tr>
+      <tr><td>鉴权</td><td><code>JwtAuthGuard</code>（全局默认关闭，按控制器开启）</td><td>校验签名、过期、设备绑定；<code>@Public()</code> 显式放行</td></tr>
+      <tr><td>限流</td><td><code>@nestjs/throttler</code> + Redis 存储</td><td>验证码按「手机号 + IP」双维度；C 端默认宽松、登录接口严格</td></tr>
+      <tr><td>链路</td><td>中间件生成 <code>trace_id</code>，日志与响应回显同值</td><td>不信任客户端传入值作为唯一来源</td></tr>
+      <tr><td>安全响应头</td><td><code>helmet</code>；CORS 仅放行白名单来源</td><td>小程序不走浏览器 CORS，Web 需精确配置</td></tr>
+      <tr><td>健康检查</td><td><code>/health/live</code>、<code>/health/ready</code></td><td>ready 探 DB 与 Redis，供编排使用</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============ 8 ============ -->
+<section id="s8">
+  <h2><span class="num">8</span>MySQL 数据模型<span class="new">新增</span></h2>
+  <p class="sub">字符集、时间、主键、软删除的唯一索引陷阱，以及首版表结构</p>
+
+  <h3>8.1 全局约定</h3>
+  <table>
+    <thead><tr><th>项</th><th>约定</th><th>理由</th></tr></thead>
+    <tbody>
+      <tr><td>存储引擎</td><td><code>InnoDB</code></td><td>事务、行锁、外键（逻辑上仍建议弱化，见下）</td></tr>
+      <tr><td>字符集</td><td>库 / 表 / 连接三处统一 <code>utf8mb4</code>，排序规则 <code>utf8mb4_0900_ai_ci</code>（MySQL 8 默认）</td><td>支持 emoji 与生僻字；<code>ci</code> 大小写不敏感适合昵称类；<b>需区分大小写的字段（如对外码）用 <code>utf8mb4_bin</code></b></td></tr>
+      <tr><td>主键</td><td><code>id BIGINT UNSIGNED AUTO_INCREMENT</code></td><td>InnoDB 聚簇索引顺序写入，插入快、索引小；对外以字符串输出，连续 ID 的枚举风险由鉴权与限流缓解</td></tr>
+      <tr><td>时间字段</td><td><code>created_at</code> / <code>updated_at</code> / <code>deleted_at</code> 均为 <code>DATETIME(3) NOT NULL</code>（<code>deleted_at</code> 可空），<b>统一存 UTC</b></td><td>避开 <code>TIMESTAMP</code> 的 2038 上限与会话时区隐式转换；毫秒精度便于排序与排查</td></tr>
+      <tr><td>时间来源</td><td>由应用层写入（<code>@CreateDateColumn</code>），不依赖数据库默认值</td><td>迁移/回填/多副本时时间可控，避免 DB 时区差异</td></tr>
+      <tr><td>软删除</td><td><code>deleted_at IS NULL</code> 表示有效；TypeORM 用 <code>@DeleteDateColumn</code> 自动过滤</td><td>保留审计与恢复能力</td></tr>
+      <tr><td>唯一约束</td><td><b>唯一索引必须与软删除共存</b>：见 8.2 的解决方式</td><td>直接用 <code>(col, deleted_at)</code> 无法阻止多行「活跃重复」</td></tr>
+      <tr><td>外键</td><td>逻辑外键为主（不加 <code>FOREIGN KEY</code> 约束），由应用层与清理任务保证一致性</td><td>便于在线 DDL、分表与误删恢复；代价是需在 Service 层显式校验归属</td></tr>
+      <tr><td>命名</td><td>表名单数 <code>snake_case</code>；索引 <code>idx_</code>、唯一 <code>uk_</code>、外键逻辑标记 <code>fk_</code></td><td>统一可检索</td></tr>
+      <tr><td>字段长度</td><td>可变文本用 <code>VARCHAR</code> 并给出上限；长文本/扩展字段用 <code>JSON</code>，但不放需要索引或强一致变更的字段</td><td>避免 <code>TEXT</code> 拖慢行内查询</td></tr>
+    </tbody>
+  </table>
+
+  <h3>8.2 软删除下的唯一索引</h3>
+  <p>MySQL 的唯一索引把 <code>NULL</code> 当作互不相等，因此 <code>UNIQUE(identifier, deleted_at)</code> <b>无法</b>阻止多条 <code>deleted_at IS NULL</code> 的相同 <code>identifier</code>。可行做法：加一个生成列，让「活跃行」恒为 0、「已删行」取自身主键，再与业务列组成唯一索引。</p>
+  <pre><code>alive_key BIGINT UNSIGNED
+  GENERATED ALWAYS AS (IF(deleted_at IS NULL, 0, id)) STORED,
+UNIQUE KEY uk_identity_provider (provider, identifier, alive_key)</code></pre>
+  <p>效果：同一 <code>provider + identifier</code> 在活跃状态下只能有一行；逻辑删除后可重新绑定，且历史行之间互不冲突。</p>
+
+  <h3>8.3 表结构（首版）</h3>
+  <pre><code>-- 账号主表
+CREATE TABLE `user` (
+  `id`          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `status`      VARCHAR(24)  NOT NULL DEFAULT 'active',   -- active / disabled / cancelled
+  `locale`      VARCHAR(16)  NOT NULL DEFAULT 'zh-CN',
+  `version`     INT UNSIGNED NOT NULL DEFAULT 0,          -- 乐观锁
+  `created_at`  DATETIME(3)  NOT NULL,
+  `updated_at`  DATETIME(3)  NOT NULL,
+  `deleted_at`  DATETIME(3)  NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_user_status` (`status`, `id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- 登录标识（一个用户可绑定多种登录方式）
+CREATE TABLE `user_identity` (
+  `id`          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id`     BIGINT UNSIGNED NOT NULL,
+  `provider`    VARCHAR(16)  NOT NULL,                    -- phone / wechat_mp / apple
+  `identifier`  VARCHAR(128) NOT NULL,                    -- 手机号 / openid
+  `secret_hash` VARCHAR(255) NULL,                        -- 若为密码或凭证
+  `verified_at` DATETIME(3)  NULL,
+  `created_at`  DATETIME(3)  NOT NULL,
+  `updated_at`  DATETIME(3)  NOT NULL,
+  `deleted_at`  DATETIME(3)  NULL,
+  `alive_key`   BIGINT UNSIGNED GENERATED ALWAYS AS (IF(`deleted_at` IS NULL, 0, `id`)) STORED,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_identity` (`provider`, `identifier`, `alive_key`),
+  KEY `idx_identity_user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;</code></pre>
+
+  <pre><code>-- 设备（风控与「登录设备管理」的基础）
+CREATE TABLE `device` (
+  `id`           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id`      BIGINT UNSIGNED NULL,                    -- 未登录设备可为空
+  `platform`     VARCHAR(16)  NOT NULL,                   -- android / ios / harmony / mp-weixin / web
+  `device_no`    VARCHAR(64)  NOT NULL,                   -- 客户端生成的稳定标识
+  `app_version`  VARCHAR(32)  NULL,
+  `last_ip`      VARBINARY(16) NULL,                      -- INET6_ATON 存储
+  `last_seen_at` DATETIME(3)  NOT NULL,
+  `created_at`   DATETIME(3)  NOT NULL,
+  `updated_at`   DATETIME(3)  NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_device_no` (`device_no`),
+  KEY `idx_device_user` (`user_id`, `last_seen_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- refresh token：只存哈希，按 family 追踪轮换链
+CREATE TABLE `refresh_token` (
+  `id`              BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id`         BIGINT UNSIGNED NOT NULL,
+  `device_id`       BIGINT UNSIGNED NOT NULL,
+  `family_id`       CHAR(26)   NOT NULL,                  -- ULID，标识一条登录链
+  `token_hash`      CHAR(64)   NOT NULL,                  -- SHA-256(明文 token)
+  `issued_at`       DATETIME(3) NOT NULL,
+  `expires_at`      DATETIME(3) NOT NULL,
+  `revoked_at`      DATETIME(3) NULL,
+  `revoked_reason`  VARCHAR(32) NULL,                     -- logout / rotated / replay / admin
+  `replaced_by_id`  BIGINT UNSIGNED NULL,
+  `ip`              VARBINARY(16) NULL,
+  `ua_hash`         CHAR(64)   NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_token_hash` (`token_hash`),
+  KEY `idx_token_user_device` (`user_id`, `device_id`, `expires_at`),
+  KEY `idx_token_family` (`family_id`),
+  KEY `idx_token_expiry` (`expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;</code></pre>
+
+  <pre><code>-- 验证码（高频短生命周期；可落 Redis，DB 仅作审计归档）
+CREATE TABLE `verification_code` (
+  `id`          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `scene`       VARCHAR(32)  NOT NULL,                    -- login / bind / reset
+  `target`      VARCHAR(128) NOT NULL,
+  `code_hash`   CHAR(64)     NOT NULL,
+  `expires_at`  DATETIME(3)  NOT NULL,
+  `attempts`    TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  `consumed_at` DATETIME(3)  NULL,
+  `created_at`  DATETIME(3)  NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_code_target` (`target`, `scene`, `expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- 审计
+CREATE TABLE `audit_log` (
+  `id`         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `actor_id`   BIGINT UNSIGNED NULL,
+  `action`     VARCHAR(48)  NOT NULL,
+  `target`     VARCHAR(128) NULL,
+  `result`     VARCHAR(16)  NOT NULL,                     -- ok / fail
+  `ip`         VARBINARY(16) NULL,
+  `trace_id`   CHAR(32)     NULL,
+  `detail`     JSON NULL,
+  `created_at` DATETIME(3)  NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_audit_actor` (`actor_id`, `created_at`),
+  KEY `idx_audit_action` (`action`, `created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;</code></pre>
+
+  <h3>8.4 业务域表（待产品确认）</h3>
+  <p><span class="badge b-assume">假设</span> 清砾的业务对象尚未确定，此处只固化骨架，避免后续每张表各写一套约定：</p>
+  <pre><code>CREATE TABLE `example_entity` (
+  `id`         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `owner_id`   BIGINT UNSIGNED NOT NULL,
+  `status`     VARCHAR(24) NOT NULL,
+  `payload`    JSON NULL,                                  -- 仅放无需索引的扩展字段
+  `version`    INT UNSIGNED NOT NULL DEFAULT 0,
+  `created_at` DATETIME(3) NOT NULL,
+  `updated_at` DATETIME(3) NOT NULL,
+  `deleted_at` DATETIME(3) NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_example_owner_status` (`owner_id`, `status`, `deleted_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;</code></pre>
+
+  <h3>8.5 索引与查询规范</h3>
+  <ul>
+    <li>组合索引顺序遵循「等值列在前、范围列在后」；<code>deleted_at</code> 放最后或直接依赖 TypeORM 的过滤条件。</li>
+    <li>列表接口必须走索引分页（游标 = <code>(created_at, id)</code> 或 <code>(id)</code>），禁止大偏移 <code>OFFSET</code>。</li>
+    <li>任何新增查询先在 <code>EXPLAIN ANALYZE</code> 下验证是否 <code>type=ALL</code>。</li>
+    <li>慢查询日志阈值建议 200ms，纳入周度巡检。</li>
+    <li>不建函数索引/表达式索引，除非有明确热点；需要时用生成列 + 普通索引。</li>
+  </ul>
+</section>
+
+<!-- ============ 9 ============ -->
+<section id="s9">
+  <h2><span class="num">9</span>ORM 与迁移方案<span class="new">新增</span></h2>
+  <p class="sub">选型、配置红线、迁移纪律</p>
+
+  <h3>9.1 选型对比</h3>
+  <table>
+    <thead><tr><th>方案</th><th>优点</th><th>代价</th><th>结论</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><b>TypeORM 0.3</b></td>
+        <td>NestJS 生态一等公民（官方文档默认）；装饰器 Entity 与 DI/模块化风格一致；QueryBuilder 能写复杂 SQL；迁移就是可评审的 TS/SQL</td>
+        <td>类型推断不如 Prisma 强；<code>synchronize</code> 误用风险高（必须关闭）；关系加载需显式</td>
+        <td><b>采用</b></td>
+      </tr>
+      <tr>
+        <td>Prisma</td>
+        <td>schema 单一真源、类型生成强、迁移体验好</td>
+        <td>复杂联表/原生 SQL 更绕；多一个查询引擎进程；与 Nest 的模块化风格略远</td>
+        <td>备选；若团队更看重类型安全可切换，代价是重写数据访问层</td>
+      </tr>
+      <tr>
+        <td>MikroORM / Drizzle</td>
+        <td>类型与 SQL 控制力强</td>
+        <td>生态与示例少，招人与排障成本高</td>
+        <td>不推荐用于首版</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>9.2 配置红线</h3>
+  <pre><code>// infra/database/data-source.ts（要点摘录）
+new DataSource({
+  type: 'mysql',
+  charset: 'utf8mb4',
+  timezone: 'Z',              // 全链路 UTC，禁止用本地时区
+  entities: [...],            // 显式列表，不用通配符，避免误加载
+  migrations: ['dist/migrations/*.js'],
+  synchronize: false,         // 永久关闭：结构变更只能通过迁移
+  logging: ['error', 'warn'],
+  extra: { connectionLimit: 20, connectTimeout: 10_000 },
+});</code></pre>
+  <ul>
+    <li><code>synchronize</code> 在<b>任何环境</b>都必须为 <code>false</code>；开发环境用迁移，不用自动同步。</li>
+    <li>实体不承担业务校验，校验在 DTO；实体只描述结构与关系。</li>
+    <li>事务统一走辅助函数 <code>runInTransaction()</code>，禁止在 Service 内散落 <code>startTransaction/commit</code>。</li>
+    <li>禁止在 Controller 里出现 Repository；查询逻辑集中在模块内 <code>*.repository.ts</code>。</li>
+  </ul>
+
+  <h3>9.3 迁移纪律</h3>
+  <table>
+    <thead><tr><th>规则</th><th>做法</th></tr></thead>
+    <tbody>
+      <tr><td>生成</td><td><code>typeorm migration:generate</code> 生成草稿，<b>人工评审 SQL 后</b>才提交；不允许直接手写与实体不一致的 DDL</td></tr>
+      <tr><td>命名</td><td><code>{timestamp}-{verb}-{subject}.ts</code>，如 <code>1734000000000-create-refresh-token.ts</code></td></tr>
+      <tr><td>可回滚</td><td>每个迁移必须实现 <code>down()</code>；数据破坏型变更（删列/改类型）需在 PR 说明影响与回滚代价</td></tr>
+      <tr><td>执行时机</td><td><b>与应用启动解耦</b>：部署流水线中独立 job 执行，多副本不会并发跑迁移</td></tr>
+      <tr><td>大表变更</td><td>先评估锁表风险；需要时用 <code>ALGORITHM=INPLACE, LOCK=NONE</code>，或引入 gh-ost/pt-osc</td></tr>
+      <tr><td>数据回填</td><td>不写在 schema 迁移里；单独脚本、分批、可中断、幂等</td></tr>
+      <tr><td>回滚策略</td><td>迁移前自动快照；回滚以「恢复快照」为主、<code>migration:revert</code> 为辅</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============ 10 ============ -->
+<section id="s10">
+  <h2><span class="num">10</span>接口契约与业务码体系</h2>
+  <p class="sub">与实现解耦的 HTTP 约定，以及贯穿三端的错误码</p>
+
+  <h3>10.1 基础约定</h3>
+  <table>
+    <tbody>
+      <tr><th>风格</th><td>REST + JSON，前缀 <code>/api/v1</code>；破坏性变更升 <code>v2</code>，不在同版本内改字段语义</td></tr>
+      <tr><th>编码</th><td>UTF-8；<code>Content-Type: application/json</code>；文件走直传签名，不进 JSON</td></tr>
+      <tr><th>鉴权</th><td><code>Authorization: Bearer &lt;access_token&gt;</code>；若 Web 改 Cookie 方案（取决于 SSR 决策），同源自动携带</td></tr>
+      <tr><th>链路</th><td>请求头 <code>X-Trace-Id</code> 可由客户端提供，服务端校验格式后沿用，否则生成；响应回显</td></tr>
+      <tr><th>幂等</th><td>写接口支持 <code>Idempotency-Key</code>，服务端保留 24h 结果（登录、下单类必用）</td></tr>
+      <tr><th>分页</th><td>游标分页 <code>?limit=20&amp;cursor=xxx</code> → <code>{items, next_cursor}</code>；偏移分页仅限后台</td></tr>
+      <tr><th>时间</th><td>ISO-8601 带偏移（<code>2026-12-15T10:00:00+08:00</code>）；服务端内部一律 UTC</td></tr>
+      <tr><th>契约生成</th><td>DTO 上的 <code>@ApiProperty</code> + <code>class-validator</code> 装饰器共同约束：<b>文档与校验同源</b>，避免两套声明漂移</td></tr>
+    </tbody>
+  </table>
+
+  <h3>10.2 统一响应包</h3>
+  <pre><code>// 成功
+{ "code": 0, "message": "ok", "data": { }, "trace_id": "b1f0c6d2a9e34c7f" }
+
+// 失败（HTTP 状态码同时表达类别：4xx 客户端、5xx 服务端）
+{
+  "code": 20002,
+  "message": "验证码错误或已过期",
+  "data": null,
+  "trace_id": "b1f0c6d2a9e34c7f",
+  "details": { "field": "code" }
+}</code></pre>
+  <p>约定：<b>客户端只按 <code>code</code> 分支，不解析 <code>message</code></b>；展示文案由 <code>domain/error-messages</code> 按 code 映射（三端共用同一份），<code>message</code> 仅用于日志与兜底。</p>
+
+  <h3>10.3 业务码体系</h3>
+  <p>5 位数字：<code>域(2 位) + 序号(3 位)</code>。<code>0</code> 表示成功。域段划分如下，新增域需在本文登记后再用。</p>
+  <table>
+    <thead><tr><th>域</th><th>范围</th><th>含义</th><th>已用码</th></tr></thead>
+    <tbody>
+      <tr><td>通用</td><td>10000–19999</td><td>参数、限流、服务端内部</td><td><code>10001</code> 参数校验失败；<code>10002</code> 请求过于频繁；<code>10003</code> 幂等键冲突；<code>15000</code> 服务内部错误</td></tr>
+      <tr><td>认证</td><td>20000–29999</td><td>验证码、登录、令牌</td><td><code>20001</code> 验证码错误/过期；<code>20002</code> 登录失败；<code>20003</code> access 过期；<code>20004</code> refresh 无效或已撤销；<code>20005</code> 检测到令牌重放；<code>20006</code> 账号被禁用</td></tr>
+      <tr><td>用户</td><td>30000–39999</td><td>账号与资料</td><td><code>30001</code> 用户不存在；<code>30002</code> 资料字段非法；<code>30003</code> 账号已注销</td></tr>
+      <tr><td>设备</td><td>40000–49999</td><td>设备与登录管理</td><td><code>40001</code> 设备不存在；<code>40002</code> 设备已被下线</td></tr>
+      <tr><td>文件</td><td>50000–59999</td><td>上传</td><td><code>50001</code> 文件类型不允许；<code>50002</code> 超出大小限制</td></tr>
+      <tr><td>版本</td><td>60000–69999</td><td>App 版本与热更新</td><td><code>60001</code> 平台参数不支持；<code>60002</code> 无可用更新包</td></tr>
+      <tr><td>权限</td><td>70000–79999</td><td>授权</td><td><code>70001</code> 无访问权限；<code>70002</code> scope 不足</td></tr>
+    </tbody>
+  </table>
+  <p>落地方式：服务端维护 <code>BizCode</code> 枚举 → CI 生成到契约层 <code>error-codes.ts</code> → 三端共用。<b>码值一旦发布不复用</b>，废弃只在注释中标记 <code>@deprecated</code>。</p>
+
+  <h3>10.4 核心端点（首版）</h3>
+  <table>
+    <thead><tr><th>方法 &amp; 路径</th><th>用途</th><th>鉴权</th><th>要点</th></tr></thead>
+    <tbody>
+      <tr><td><code>POST /api/v1/auth/code</code></td><td>发送短信/邮箱验证码</td><td>否</td><td>手机号 + IP 双维度限流；超阈值触发人机校验</td></tr>
+      <tr><td><code>POST /api/v1/auth/login</code></td><td>验证码登录 / 小程序 <code>code</code> 换取会话</td><td>否</td><td>返回 access + refresh + 用户摘要；登记 <code>device</code></td></tr>
+      <tr><td><code>POST /api/v1/auth/refresh</code></td><td>刷新令牌</td><td>refresh</td><td>轮换 + 重放检测（§11.3）</td></tr>
+      <tr><td><code>POST /api/v1/auth/logout</code></td><td>登出当前设备</td><td>是</td><td>撤销 family，access 进短期黑名单</td></tr>
+      <tr><td><code>GET /api/v1/me</code></td><td>当前用户资料</td><td>是</td><td>返回 profile + scope 列表</td></tr>
+      <tr><td><code>PATCH /api/v1/me</code></td><td>更新资料</td><td>是</td><td>字段级校验，返回更新后的聚合</td></tr>
+      <tr><td><code>GET /api/v1/me/devices</code></td><td>登录设备列表</td><td>是</td><td>分页；支持 <code>DELETE</code> 远程下线</td></tr>
+      <tr><td><code>GET /api/v1/app/version</code></td><td>版本检查 / wgt 提示</td><td>否</td><td>入参 <code>platform</code> + <code>versionCode</code></td></tr>
+      <tr><td><code>POST /api/v1/uploads/policy</code></td><td>直传签名</td><td>是</td><td>限定类型/大小/前缀</td></tr>
+    </tbody>
+  </table>
+
+  <h3>10.5 契约样例（DTO → OpenAPI）</h3>
+  <pre><code>export class LoginDto {
+  @ApiProperty({ enum: ['phone_code', 'wechat_mp'] })
+  @IsIn(['phone_code', 'wechat_mp'])
+  provider!: 'phone_code' | 'wechat_mp';
+
+  @ApiPropertyOptional({ example: '13800000000' })
+  @IsOptional() @Matches(/^1[3-9]\d{9}$/)
+  phone?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional() @Length(4, 8)
+  code?: string;
+
+  @ApiProperty({ description: '客户端设备稳定标识' })
+  @IsString() @Length(8, 64)
+  deviceNo!: string;
+}</code></pre>
+  <p>同一份装饰器既做运行时校验，又生成 <code>openapi.json</code> 的 schema —— 这是选择 NestJS + Swagger 作为契约真源的核心原因。</p>
+</section>
+
+<!-- ============ 11 ============ -->
+<section id="s11">
+  <h2><span class="num">11</span>鉴权与令牌轮换</h2>
+  <p class="sub">双令牌、落库结构、轮换事务、重放处置</p>
+
+  <h3>11.1 令牌设计</h3>
+  <table>
+    <thead><tr><th>令牌</th><th>形态</th><th>有效期</th><th>存放</th><th>撤销</th></tr></thead>
+    <tbody>
+      <tr><td>access</td><td>JWT（HS256 起步；多服务校验时改 RS256），含 <code>sub/device_id/scope/exp/jti</code></td><td>15 分钟</td><td>内存优先，冷启动从本地存储恢复</td><td>短过期 + Redis 黑名单（仅存 <code>jti</code> 至过期）</td></tr>
+      <tr><td>refresh</td><td>不透明随机串（≥32 字节），服务端只存 SHA-256</td><td>30 天（滑动）</td><td>按端策略（11.4）</td><td>更新 <code>refresh_token.revoked_at</code>，可精确到设备/family</td></tr>
+    </tbody>
+  </table>
+
+  <h3>11.2 为什么不把 refresh 放 Redis</h3>
+  <ul>
+    <li>需要<b>长期可审计、可追溯到设备</b>，并支撑「登录设备管理」这一产品能力；Redis 的易失性语义与之冲突。</li>
+    <li>Redis 只承担「短生命周期、可丢失」的数据：验证码、限流计数、access 黑名单。丢了最多让用户体验降级，不会造成会话不可恢复或不可撤销。</li>
+    <li>代价：刷新路径有一次 DB 写事务。以当前量级完全可接受；若未来成为瓶颈，再改为「DB 存 family，热 token 缓存 Redis」。</li>
+  </ul>
+
+  <h3>11.3 轮换与重放检测（核心流程）</h3>
+  <pre><code>POST /auth/refresh { refresh_token }
+
+1) hash = sha256(refresh_token)
+2) BEGIN
+3)   SELECT * FROM refresh_token WHERE token_hash = :hash FOR UPDATE
+4)   不存在            → 20004
+5)   revoked_at 非空    → 【重放】撤销整个 family（同一 family_id 全部置 revoked_reason='replay'）
+                       → 写 audit_log → 20005，要求重新登录
+6)   expires_at 已过    → 20004
+7)   校验 device_id 与请求头设备一致（不一致按可疑登录处理）
+8)   插入新行：同 family_id、新 hash、新 expires_at、replaced_by_id=NULL
+9)   旧行：revoked_at=now(), revoked_reason='rotated', replaced_by_id=新行 id
+10) COMMIT
+11) 返回新 access + 新 refresh（旧 refresh 立即失效）</code></pre>
+  <ul>
+    <li><b>行锁 + 单事务</b>保证并发刷新不会产生两条有效链；客户端须串行化刷新（并发 401 只发起一次刷新，其余请求等待结果）。</li>
+    <li><b>重放即全链撤销</b>：这是「refresh 被窃取」的唯一可靠兜底，宁可让用户重登。</li>
+    <li><b>只存哈希</b>：<code>token_hash</code> 唯一索引既是查找路径，也防止明文泄漏。</li>
+    <li><b>清理</b>：每日任务删除 <code>expires_at &lt; now() - INTERVAL 30 DAY</code> 的行；<code>revoked_at</code> 行保留 90 天后归档。</li>
+  </ul>
+
+  <h3>11.4 三端令牌存放</h3>
+  <table>
+    <thead><tr><th>端</th><th>access</th><th>refresh</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td>App（Android/iOS/鸿蒙）</td><td>内存优先，冷启动用安全存储恢复</td><td>平台安全存储</td><td><span class="badge b-todo">待验证</span> uni-app x 的安全存储 API；确认前按「加密后写本地存储」降级</td></tr>
+      <tr><td>小程序</td><td>内存</td><td><code>uni.setStorageSync</code>（平台沙箱）</td><td>不抗逆向：短有效期 + 设备绑定 + 重放检测兜底</td></tr>
+      <tr><td>Web</td><td>内存（刷新页面后靠 refresh 换）</td><td><b>HttpOnly + Secure + SameSite=Lax Cookie</b></td><td>避免 XSS 读取；若前后端跨站则 <code>SameSite=None</code> + CSRF Token。<b>是否采用 Cookie 取决于 SSR 决策</b></td></tr>
+    </tbody>
+  </table>
+
+  <h3>11.5 授权与安全基线</h3>
+  <ul>
+    <li><b>scope 授权</b>：access 内携带最小权限集（如 <code>profile:read</code>、<code>uploads:write</code>），Guard 校验；暂不引入 RBAC 表。</li>
+    <li>验证码 5 分钟有效、最多 5 次尝试、同号 60s 冷却、同 IP 小时级上限。</li>
+    <li>敏感操作（改绑、注销、设备下线）需二次验证并写 <code>audit_log</code>。</li>
+    <li>全站 HTTPS + HSTS；日志禁止出现令牌、验证码、完整手机号（脱敏后入库）。</li>
+    <li>access 黑名单只存 <code>jti</code> 且 TTL ≤ 令牌剩余有效期，避免 Redis 无界增长。</li>
+  </ul>
+</section>
+
+<!-- ============ 12 ============ -->
+<section id="s12">
+  <h2><span class="num">12</span>环境配置与部署<span class="new">新增</span></h2>
+  <p class="sub">配置即契约、容器化、发布顺序</p>
+
+  <h3>12.1 配置管理</h3>
+  <table>
+    <thead><tr><th>项</th><th>做法</th></tr></thead>
+    <tbody>
+      <tr><td>来源</td><td><code>@nestjs/config</code> 读取 <code>.env.{NODE_ENV}</code>，<b>所有变量用 zod schema 校验</b>，缺失或类型不符则启动失败</td></tr>
+      <tr><td>敏感值</td><td><code>DB_PASSWORD</code>、<code>JWT_SECRET</code>、<code>REDIS_URL</code>、短信/对象存储凭证由部署平台注入，<b>不入仓、不进镜像</b></td></tr>
+      <tr><td>非敏感默认值</td><td>超时、分页上限、令牌有效期等写在 <code>config/default.ts</code> 并纳入代码评审</td></tr>
+      <tr><td>前端对应</td><td>应用端用 <code>.env</code> + 条件编译；Web 端用 Vite 的 <code>VITE_*</code> 前缀变量；<b>只放公开标识</b></td></tr>
+      <tr><td>环境</td><td>dev / staging / prod 三套；staging 需与 prod 同构且数据脱敏</td></tr>
+    </tbody>
+  </table>
+
+  <h3>12.2 部署形态</h3>
+  <pre><code>              互联网
+                 │ HTTPS
+            ┌────▼─────┐
+            │  Nginx   │  TLS 终止、gzip、/api 反代、静态资源(Web)
+            └────┬─────┘
+        ┌────────┴─────────┐
+   ┌────▼─────┐      ┌─────▼────┐
+   │ app × N  │      │ app × N  │   NestJS 容器（无状态、多副本）
+   └────┬─────┘      └─────┬────┘
+        └────────┬─────────┘
+        ┌────────▼─────────┐   ┌──────────────┐
+        │  MySQL 8（主从）  │   │  Redis 7     │
+        └──────────────────┘   └──────────────┘
+                    对象存储（Web 静态资源、wgt、用户文件）</code></pre>
+  <table>
+    <thead><tr><th>项</th><th>做法</th></tr></thead>
+    <tbody>
+      <tr><td>镜像</td><td>多阶段构建：<code>node:22-alpine</code> 构建 → 仅拷贝 <code>dist</code> + 生产依赖；非 root 用户；<code>--init</code> 或 <code>dumb-init</code> 处理信号</td></tr>
+      <tr><td>副本</td><td>≥2 个，前置健康检查；<code>app.enableShutdownHooks()</code> + 先摘流量再退出（优雅停机，避免刷新请求中断）</td></tr>
+      <tr><td>探针</td><td><code>/health/live</code>（进程存活）、<code>/health/ready</code>（DB/Redis 可用）</td></tr>
+      <tr><td>DB 账号</td><td>三个账号分离：应用账号（仅 DML）、迁移账号（DDL）、只读账号（报表）</td></tr>
+      <tr><td>迁移</td><td>部署流水线中的独立步骤，<b>先快照后执行</b>，不与应用启动耦合</td></tr>
+      <tr><td>发布顺序</td><td>快照 → 迁移（向后兼容）→ 滚动更新应用 → 冒烟 → 观察错误率</td></tr>
+      <tr><td>回滚</td><td>应用回滚到上一镜像；结构回滚以快照恢复为主。因此迁移必须<b>向后兼容一个版本</b>（先加列、后删列，分两次发布）</td></tr>
+      <tr><td>备份</td><td>每日全量 + binlog 增量，保留 7/30 天；每季度做一次恢复演练</td></tr>
+      <tr><td>本地开发</td><td><code>docker compose</code> 起 MySQL 8.4 + Redis 7 + 邮件/短信 mock，<code>npm run migration:run</code> 建表</td></tr>
+    </tbody>
+  </table>
+  <p><span class="badge b-assume">假设</span> 具体托管方式（云 RDS 或自建、容器编排用 K8s 还是单机 Compose）尚未确定；上表在两种形态下都成立，只影响 Nginx 与编排细节。</p>
+</section>
+
+<!-- ============ 13 ============ -->
+<section id="s13">
+  <h2><span class="num">13</span>CI 方案<span class="new">新增</span></h2>
+  <p class="sub">三条流水线 + 一条契约流水线；应用端的起点是先补工程化</p>
+
+  <h3>13.1 流水线总览</h3>
+  <table>
+    <thead><tr><th>仓库</th><th>触发</th><th>步骤</th><th>产物</th><th>状态</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>服务端</td><td>PR / 合入 main / tag</td>
+        <td>install → lint → typecheck → unit → e2e（MySQL service）→ build → 导出 openapi.json → 镜像构建推送 → 部署 staging/prod → 迁移</td>
+        <td>镜像、<code>openapi.json</code>、覆盖率报告</td>
+        <td>待建</td>
+      </tr>
+      <tr>
+        <td>契约</td><td>服务端 main 合入</td>
+        <td>校验 <code>openapi.json</code> 变更 → 生成 TS → 推送 contract 仓/artifact → 通知两端</td>
+        <td><code>types.ts</code>、<code>error-codes.ts</code>、哈希</td>
+        <td>待建</td>
+      </tr>
+      <tr>
+        <td>应用端</td><td>PR / tag</td>
+        <td>install（待补 <code>package.json</code>）→ lint → 单测 → 契约哈希校验 → HBuilderX CLI 打包 → 产物归档</td>
+        <td>apk/aab、wgt、小程序产物</td>
+        <td>受阻（见 13.2）</td>
+      </tr>
+      <tr>
+        <td>Web 端</td><td>PR / tag</td>
+        <td><code>npm ci</code> → lint → typecheck → build → 产物上传 CDN/静态托管</td>
+        <td>静态站点</td>
+        <td>待仓库初始化</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>13.2 应用端 CI 的两个前置条件</h3>
+  <div class="callout warn">
+    <p><b>① 先补 <code>package.json</code></b> <span class="badge b-fact">已核对</span>：当前仓库无 <code>package.json</code>、无脚本，因此没有 lint/单测/契约校验可跑。需要验证 uni-app x 工程加入 <code>package.json</code> 与 <code>node_modules</code> 后是否仍能正常编译（见 §17 V1），再确定最小脚本集：<code>lint</code>、<code>test</code>、<code>contract:sync</code>、<code>contract:check</code>。</p>
+    <p><b>② 构建机不是 Linux</b> <span class="badge b-todo">待验证</span>：uni-app x 不支持 CLI 建项，HBuilderX 项目可用其 CLI 打包，而 HBuilderX 不支持 Linux。若确认，App 打包必须放在 <b>Windows/macOS 自托管 runner 或局域网发布机</b>上，GitHub 托管 runner 只能承担 lint/单测/契约校验。</p>
+  </div>
+
+  <h3>13.3 服务端 CI 细节</h3>
+  <pre><code>name: server-ci
+on: { pull_request: {}, push: { branches: [main], tags: ['v*'] } }
+concurrency: { group: server-${{ github.ref }}, cancel-in-progress: true }
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      mysql: { image: mysql:8.4, env: { MYSQL_DATABASE: test, MYSQL_ROOT_PASSWORD: root },
+               ports: ['3306:3306'], options: --health-cmd="mysqladmin ping" --health-interval=5s }
+      redis: { image: redis:7-alpine, ports: ['6379:6379'] }
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run migration:run      # 用迁移建库，同时验证迁移可用
+      - run: npm run test:cov
+      - run: npm run test:e2e
+      - run: npm run openapi:export     # 产出 openapi.json
+      - uses: actions/upload-artifact@v4
+        with: { name: openapi, path: openapi.json }
+  image:
+    needs: verify
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps: [ 构建并推送镜像，tag = git sha 与语义化版本 ]</code></pre>
+  <ul>
+    <li><b>迁移在 CI 里跑一遍</b>：能在合并前发现「实体与迁移不一致」「迁移顺序错」这两类高频事故。</li>
+    <li><b>openapi.json 作为 artifact</b>：契约变更在 PR 里可见（可 diff），不靠人工同步。</li>
+    <li>分支保护：<code>verify</code> 全绿才可合入；<code>main</code> 只接受 PR。</li>
+  </ul>
+
+  <h3>13.4 契约校验（两端通用）</h3>
+  <pre><code># contract:check —— 在应用端与 Web 端都跑
+1. 读取 contract/.provenance.json（源 commit + 生成时间 + sha256）
+2. 与服务端最新 openapi.json 生成物比对哈希
+3. 不一致 → 退出码 1 并打印差异摘要（不自动改写，避免静默漂移）</code></pre>
+
+  <h3>13.5 Web 端 CI</h3>
+  <p>标准 Node 流水线即可：<code>npm ci</code> → <code>lint</code> → <code>typecheck</code> → <code>build</code> → 产物上传。部署目标（静态托管/CDN/SSR 运行时）<b>取决于 §17 V5 的 SEO/SSR 决策</b>，本文不预设。</p>
+</section>
+
+<!-- ============ 14 ============ -->
+<section id="s14">
+  <h2><span class="num">14</span>构建与发布</h2>
+  <p class="sub">三条发布路径，与 CI 的关系</p>
+
+  <h3>14.1 工具链事实</h3>
+  <table>
+    <thead><tr><th>事实</th><th>影响</th></tr></thead>
+    <tbody>
+      <tr><td>uni-app x 不支持 CLI 创建项目；HBuilderX 创建的项目可用 HBuilderX CLI 打包</td><td>CI 不能 <code>npm run build</code>，必须调用 HBuilderX CLI（§13.2）</td></tr>
+      <tr><td>HBuilder cli 自 5.36 起支持；蒸汽模式 R8/mapping/dSYM 参数需 5.41+</td><td>发布机版本必须 ≥ 5.41</td></tr>
+      <tr><td>编译器基于 Vite 扩展，条件编译与环境变量与 uni-app vue3 一致</td><td>可用 <code>.env</code> 管理多环境</td></tr>
+      <tr><td>wgt 热更新包为 zstd，内置 sha256 验签</td><td>可作紧急修复通道，但需签名与灰度</td></tr>
+    </tbody>
+  </table>
+
+  <h3>14.2 App</h3>
+  <pre><code>开发：HBuilderX 运行到 Android 基座（有原生插件时用自定义基座）
+      编译异常时勾选「清理构建缓存」（缓存在 unpackage/）
+发布：versionName / versionCode（整数且递增）→ 云打包或本地打包
+      → apk/aab（Android）→ 应用商店审核
+热更：构建 wgt → 上传对象存储 → /app/version 下发 → 客户端校验 sha256 后安装</code></pre>
+
+  <h3>14.3 小程序</h3>
+  <pre><code>1. manifest.json → mp-weixin.appid 填入真实 AppID（当前为空）
+2. HBuilderX 发行到小程序-微信 → 产物目录
+3. 微信开发者工具导入 → 预览/上传 → 提审 → 发布
+4. 主包体积受约束；动态导入不可用，代码按 pages-sub 分包
+5. 蒸汽模式不可用，发布前 iOS + Android 真机各回归一轮</code></pre>
+
+  <h3>14.4 Web 与 服务端</h3>
+  <p>Web：<code>npm run build</code> → 静态产物上传（命令以仓库实际 <code>package.json</code> 为准，仓库尚未初始化）。服务端：镜像发布 + 独立迁移步骤（§12.2）。</p>
+
+  <h3>14.5 上线检查清单</h3>
+  <ul>
+    <li>☐ manifest 的 <code>appid</code>、<code>mp-weixin.appid</code>、图标、启动图、版本号均为真实值且 versionCode 已递增</li>
+    <li>☐ 迁移已执行且向后兼容一个版本；已做发布前快照</li>
+    <li>☐ 三端核心流程真机冒烟（登录 → 刷新 → 登出 → 再次登录）</li>
+    <li>☐ 接口基址指向 prod，无调试开关、无敏感日志</li>
+    <li>☐ 隐私政策与权限声明与实际调用一致</li>
+    <li>☐ 令牌过期、断网、接口 5xx 的降级路径已验证</li>
+    <li>☐ 监控告警：错误率、P95、登录失败率、崩溃率、慢查询</li>
+    <li>☐ 回滚演练：应用回滚 + Web 秒级回退静态资源</li>
+  </ul>
+</section>
+
+<!-- ============ 15 ============ -->
+<section id="s15">
+  <h2><span class="num">15</span>关键技术取舍</h2>
+  <p class="sub">每条决策写清代价</p>
+  <table>
+    <thead><tr><th>决策</th><th>选择</th><th>被否方案</th><th>理由与代价</th></tr></thead>
+    <tbody>
+      <tr><td>应用端技术栈</td><td>uni-app x 蒸汽模式（既定）</td><td>uni-app VDOM、原生双端、Flutter</td><td>原生渲染性能与启动速度更好；<b>代价</b>：生态窄、CSS 为子集</td></tr>
+      <tr><td>渲染目标</td><td><code>bytecode</code></td><td><code>nativecode</code></td><td>编译速度大幅改善、性能损失极小</td></tr>
+      <tr><td>小程序支持</td><td>同仓多端，能力下限对齐小程序</td><td>小程序另立一套代码</td><td>符合「一套代码」；<b>代价</b>：放弃 App 专属优化</td></tr>
+      <tr><td>Web 端形态</td><td>独立 Vue 3 仓库（当前方向，空仓库待建）</td><td>uni-app x 同仓出 Web</td><td>Web 可用完整 DOM 生态与 SSR；<b>代价</b>：页面写两遍</td></tr>
+      <tr><td>服务端形态</td><td>NestJS 单体 + 模块化</td><td>微服务、Serverless 函数</td><td>当前规模运维成本最低、模块边界清晰；<b>代价</b>：未来拆分需重构边界（已用「模块间只走 Service」预留）</td></tr>
+      <tr><td>数据库</td><td>MySQL 8（单实例起步，预留主从）</td><td>PostgreSQL、MongoDB</td><td>团队与运维熟悉度、生态成熟；<b>代价</b>：JSON/窗口函数能力弱于 PG，故用生成列与索引纪律弥补</td></tr>
+      <tr><td>ORM</td><td>TypeORM 0.3 + 迁移</td><td>Prisma、Drizzle、裸 SQL</td><td>与 Nest 风格一致、SQL 可评审；<b>代价</b>：类型推断较弱，复杂查询需 QueryBuilder</td></tr>
+      <tr><td>主键</td><td><code>BIGINT UNSIGNED</code> 自增</td><td>UUID / ULID 字符串主键</td><td>聚簇索引写入效率高、索引体积小；<b>代价</b>：对外以字符串输出并靠鉴权防枚举</td></tr>
+      <tr><td>软删除唯一性</td><td>生成列 <code>alive_key</code> + 组合唯一索引</td><td>仅 <code>(col, deleted_at)</code> 唯一</td><td>真正阻止活跃重复；<b>代价</b>：每个软删表多一列与一条索引</td></tr>
+      <tr><td>外键</td><td>逻辑外键（不加约束）</td><td>物理外键</td><td>在线 DDL 与恢复更灵活；<b>代价</b>：一致性靠 Service 层与巡检任务</td></tr>
+      <tr><td>令牌</td><td>JWT access(15m) + 不透明 refresh 落库轮换</td><td>纯 session、长期 JWT、refresh 放 Redis</td><td>多端适配好且可精确撤销；<b>代价</b>：刷新路径有 DB 事务、需实现重放检测</td></tr>
+      <tr><td>契约分发</td><td>生成 + 同步 + 哈希校验</td><td>私有 npm 包</td><td>应用端无 <code>package.json</code>，npm 能力未验证；<b>代价</b>：自建同步脚本</td></tr>
+      <tr><td>接口风格</td><td>REST + 统一响应包 + 5 位业务码</td><td>GraphQL / tRPC / gRPC</td><td>多端与小程序对 HTTP 支持最稳、网关友好；<b>代价</b>：聚合场景需多次请求或 BFF</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============ 16 ============ -->
+<section id="s16">
+  <h2><span class="num">16</span>风险登记</h2>
+  <p class="sub">更新后按影响排序</p>
+  <table>
+    <thead><tr><th>#</th><th>风险</th><th>影响</th><th>可能性</th><th>缓解</th></tr></thead>
+    <tbody>
+      <tr><td>R1</td><td>应用端无 <code>package.json</code>，lint/单测/契约校验无从落地</td><td>高</td><td>确定</td><td>先验证 npm 依赖可用性（V1），补最小脚本集；不能用时改用 HBuilderX 内置检查 + 独立脚本仓</td></tr>
+      <tr><td>R2</td><td>HBuilderX 无 Linux 版，托管 runner 无法出包</td><td>高</td><td>较高</td><td>自托管 Windows/macOS runner 或发布机；CI 只做校验，出包手动触发</td></tr>
+      <tr><td>R3</td><td><b>Web 端为空仓库</b>，脚手架尚未开始，契约消费方缺位</td><td>中高</td><td>确定</td><td>契约第一阶段只闭环「服务端 ↔ 应用端」；Web 按 §5.3 验收后再接入，避免返工</td></tr>
+      <tr><td>R4</td><td>小程序无蒸汽模式，App 上有效的组件/CSS 在小程序表现不一致</td><td>中高</td><td>确定</td><td>按小程序基线设计 UI；组件双端冒烟</td></tr>
+      <tr><td>R5</td><td>蒸汽模式生态窄，所选 UI 库/插件不兼容</td><td>中高</td><td>较高</td><td>依赖准入清单；优先官方 <code>uni-ui x</code> 与自研</td></tr>
+      <tr><td>R6</td><td>迁移与实体不一致、或迁移在发布时锁表</td><td>中高</td><td>中</td><td>CI 跑迁移、迁移独立于启动、大表用 INPLACE/gh-ost、发布前快照</td></tr>
+      <tr><td>R7</td><td>refresh 轮换的并发处理不当导致「误判重放」批量踢人</td><td>中</td><td>中</td><td>行锁 + 单事务 + 客户端串行刷新；上线前做并发刷新测试</td></tr>
+      <tr><td>R8</td><td>软删除唯一索引写错，导致活跃数据重复</td><td>中</td><td>中</td><td>按 §8.2 用生成列；为每个唯一约束补一条「重复插入必失败」的集成测试</td></tr>
+      <tr><td>R9</td><td>小程序发布受审核周期约束，紧急修复无法热更</td><td>中</td><td>中</td><td>服务端开关降级；关键逻辑后置到服务端</td></tr>
+      <tr><td>R10</td><td>manifest 占位值（AppID/图标/版本号）误发布</td><td>中</td><td>中</td><td>§14.5 清单 + 发布前脚本校验</td></tr>
+      <tr><td>R11</td><td>服务端仓库归属未定，CI 与部署方案可能需重构</td><td>中</td><td>中</td><td>尽早确定；若并入 app 仓，保留 <code>server/</code> 独立目录与独立流水线</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============ 17 ============ -->
+<section id="s17">
+  <h2><span class="num">17</span>待验证清单</h2>
+  <p class="sub">每条都有可执行的验证动作</p>
+  <table>
+    <thead><tr><th>#</th><th>项</th><th>怎么验</th><th>影响</th></tr></thead>
+    <tbody>
+      <tr><td>V1</td><td>uni-app x 能否消费 npm 依赖 / <code>node_modules</code> / <code>package.json</code></td><td>临时工程装一个纯 JS 包，App + 小程序各编译一次</td><td>决定 §6 契约分发方式与 §13.2 脚本集</td></tr>
+      <tr><td>V2</td><td>HBuilderX CLI 在 Windows/macOS 上完成蒸汽模式云打包</td><td>用当前仓库跑一次 CLI 打包，记录版本与参数</td><td>决定 CI 拓扑（R2）</td></tr>
+      <tr><td>V3</td><td><code>platformConfig.json</code> 的 <code>targets</code> 是否限制整体编译目标</td><td>按 ls-plugin 文档核对语义；尝试运行到非 Android 目标</td><td>决定首发平台范围</td></tr>
+      <tr><td>V4</td><td><code>versionCode</code> 是否必须为整数</td><td>按官方 manifest 文档核对，改整数后打包验证</td><td>发布阻塞项</td></tr>
+      <tr><td>V5</td><td><b>Web 是否做 SEO/SSR</b>（不预设）</td><td>产品/运营确认是否需要被搜索引擎收录、首屏性能要求</td><td>决定 Web 脚手架是否引入 SSR、鉴权是否改 HttpOnly Cookie、部署形态</td></tr>
+      <tr><td>V6</td><td><b>Web UI 组件库与 Vapor 启用粒度</b>（不预设）</td><td>候选库做一次 Vapor 互操作验证</td><td>决定 §5.4 策略</td></tr>
+      <tr><td>V7</td><td><b>首发平台是否只有 Android</b>（不预设）</td><td>确认产品目标机型与商店范围</td><td>决定是否补 iOS/鸿蒙的证书、审核与测试资源</td></tr>
+      <tr><td>V8</td><td>uni-app x 是否提供安全存储 API</td><td>查平台 API 文档 + 真机读写验证</td><td>决定 refresh 存放策略（§11.4）</td></tr>
+      <tr><td>V9</td><td>MySQL 版本与排序规则</td><td>确认实例版本 ≥ 8.0，核实 <code>utf8mb4_0900_ai_ci</code> 可用</td><td>§8.1 的字符集约定</td></tr>
+      <tr><td>V10</td><td>Redis 是否纳入首版</td><td>若暂不引入，验证码与黑名单需回落 DB（性能与实现都需重估）</td><td>§7.1、§11.2</td></tr>
+      <tr><td>V11</td><td>服务端仓库归属与部署环境</td><td>确认新仓 vs 同仓；确认云厂商与 MySQL 托管方式</td><td>§12、§13 细节</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============ 18 ============ -->
+<section id="s18">
+  <h2><span class="num">18</span>下一步</h2>
+  <p class="sub">按阶段推进，不排时间</p>
+  <ol>
+    <li><b>阶段 0 · 决策收敛</b>：确认服务端仓库归属与部署环境；关闭 V5（Web SEO/SSR）、V7（首发平台）、V3/V4。</li>
+    <li><b>阶段 1 · 服务端骨架</b>：NestJS 初始化、<code>config</code> 校验、统一响应包与业务码、健康检查、TypeORM 接入、首个迁移建出 §8.3 六张表。</li>
+    <li><b>阶段 2 · 契约闭环</b>：Swagger 导出 <code>openapi.json</code> → 生成器 + 同步脚本 + 哈希校验跑通，先只覆盖 <code>/auth/*</code> 与 <code>/me</code>。</li>
+    <li><b>阶段 3 · 鉴权打通</b>：验证码 → 登录 → 刷新轮换 → 重放检测 → 登出，服务端 e2e 覆盖异常分支；应用端接入。</li>
+    <li><b>阶段 4 · 应用端工程化</b>：补 <code>package.json</code> 与最小脚本集（V1/V2 结论落地）、落地 §4.1 目录、请求封装与本地令牌存取。</li>
+    <li><b>阶段 5 · Web 脚手架</b>：按 §5.2 建仓并按 §5.3 验收，接入契约（此时契约消费方才完整）。</li>
+    <li><b>阶段 6 · 发布链路</b>：服务端镜像 + 迁移流水线、App 云打包与 wgt、小程序上传、Web 静态托管各跑通一次，执行 §14.5 清单。</li>
+  </ol>
+</section>
+
+<!-- ============ 19 ============ -->
+<section id="s19">
+  <h2><span class="num">19</span>附录</h2>
+  <p class="sub">证据索引与资料来源</p>
+
+  <h3>19.1 仓库证据索引</h3>
+  <table>
+    <thead><tr><th>结论</th><th>证据位置（an.qingli.app @ 5117903）</th></tr></thead>
+    <tbody>
+      <tr><td>蒸汽模式已开启、字节码目标、TS 脚本、样式隔离 2.0</td><td><code>manifest.json</code> L7–L12</td></tr>
+      <tr><td>小程序平台节点齐全、<code>mp-weixin.appid</code> 为空</td><td><code>manifest.json</code> L16–L31</td></tr>
+      <tr><td>版本号为占位值（versionCode 为字符串）</td><td><code>manifest.json</code> L5–L6</td></tr>
+      <tr><td>仅一个页面、标题为模板值</td><td><code>pages.json</code> L2–L15</td></tr>
+      <tr><td>仅启用 APP-ANDROID</td><td><code>platformConfig.json</code> L3–L7</td></tr>
+      <tr><td>已使用条件编译区分平台</td><td><code>App.uvue</code> L2–L4、L18–L39</td></tr>
+      <tr><td>应用入口为 createSSRApp</td><td><code>main.ts</code> L1–L9</td></tr>
+      <tr><td>页面为模板内容</td><td><code>pages/index/index.uvue</code> L1–L21</td></tr>
+      <tr><td>无 npm 依赖清单与构建脚本</td><td>根目录不存在 <code>package.json</code>、<code>vite.config.*</code></td></tr>
+      <tr><td>HBuilderX 工程（产物与 IDE 配置不入库）</td><td><code>.gitignore</code> L1–L4</td></tr>
+      <tr><td>an.qingli.web 为空仓库、待初始化</td><td>团队仓库知识（v0.2 更正）</td></tr>
+    </tbody>
+  </table>
+
+  <h3>19.2 资料来源</h3>
+  <ul>
+    <li>DCloud · 蒸汽模式：<a href="https://doc.dcloud.net.cn/uni-app-x/app-vapor.html">app-vapor.html</a></li>
+    <li>DCloud · uvue 与蒸汽模式兼容性：<a href="https://doc.dcloud.net.cn/uni-app-x/vue/index.html">vue/index.html</a></li>
+    <li>DCloud · manifest：<a href="https://doc.dcloud.net.cn/uni-app-x/collocation/manifest.html">collocation/manifest.html</a></li>
+    <li>DCloud · 编译器：<a href="https://doc.dcloud.net.cn/uni-app-x/compiler/">compiler</a></li>
+    <li>DCloud · 工程化：<a href="https://doc.dcloud.net.cn/uni-app-x/worktile/">worktile</a>；CLI 发行：<a href="https://doc.dcloud.net.cn/hbuilderv/publish/index.html">publish/index</a></li>
+    <li>Vue Vapor 互操作：<a href="https://vuejsx.dev/introduction/interop">vuejsx.dev/introduction/interop</a></li>
+    <li>MySQL 8 生成列与唯一索引行为：MySQL Reference Manual（Generated Columns / InnoDB Indexes）</li>
+  </ul>
+
+  <footer>
+    <p>v0.2 · 服务端选型（NestJS + MySQL）已并入；Web 端与首发平台两项决策仍保持待确认，本文不代作决定。配图由 Archify 生成并通过 validate / deliver / check / browser-check 四道门禁。</p>
+  </footer>
+</section>
+
+</main>
+</div>
+</body>
+</html>
