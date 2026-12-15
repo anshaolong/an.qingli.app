@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>清砾双端架构设计初稿 v0.1</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --panel:#ffffff; --ink:#151a21; --ink-2:#3d4652; --ink-3:#6a7482;
+    --line:#e3e7ec; --line-2:#eef1f5;
+    --accent:#0f766e; --accent-soft:#e6f4f2;
+    --warn:#b45309; --warn-soft:#fdf3e3;
+    --risk:#b91c1c; --risk-soft:#fdeced;
+    --info:#1d4ed8; --info-soft:#eaeffd;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font:15px/1.75 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{display:grid; grid-template-columns:264px minmax(0,1fr); gap:0; max-width:1440px; margin:0 auto;}
+  /* ---------- sidebar ---------- */
+  nav{
+    position:sticky; top:0; align-self:start; height:100vh; overflow:auto;
+    padding:28px 18px 40px 26px; border-right:1px solid var(--line); background:#fbfcfd;
+  }
+  nav .brand{font-size:13px; letter-spacing:.14em; text-transform:uppercase; color:var(--ink-3); margin-bottom:6px}
+  nav .ver{font-size:20px; font-weight:700; margin:0 0 4px}
+  nav .date{font-size:12px; color:var(--ink-3); margin-bottom:18px}
+  nav ol{list-style:none; margin:0; padding:0; font-size:13.5px}
+  nav ol li{margin:2px 0}
+  nav a{color:var(--ink-2); text-decoration:none; display:block; padding:4px 8px; border-radius:6px}
+  nav a:hover{background:var(--accent-soft); color:var(--accent)}
+  nav .grp{margin-top:14px; font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:#9aa3ae}
+  /* ---------- main ---------- */
+  main{padding:44px 56px 96px; min-width:0}
+  header.doc{border-bottom:1px solid var(--line); padding-bottom:26px; margin-bottom:34px}
+  header.doc h1{font-size:31px; line-height:1.3; margin:0 0 10px; letter-spacing:-.01em}
+  header.doc p.lead{font-size:16px; color:var(--ink-2); margin:0 0 16px; max-width:74ch}
+  .metabar{display:flex; flex-wrap:wrap; gap:8px 18px; font-size:13px; color:var(--ink-3)}
+  .metabar b{color:var(--ink-2); font-weight:600}
+  section{margin:0 0 46px; scroll-margin-top:18px}
+  h2{font-size:22px; margin:0 0 6px; letter-spacing:-.005em; padding-top:6px}
+  h2 .num{color:var(--accent); font-variant-numeric:tabular-nums; margin-right:10px; font-weight:700}
+  h2 + .sub{color:var(--ink-3); font-size:13.5px; margin:0 0 18px}
+  h3{font-size:16.5px; margin:28px 0 8px}
+  h4{font-size:14.5px; margin:20px 0 6px; color:var(--ink-2)}
+  p{margin:10px 0; max-width:86ch}
+  ul,ol{margin:10px 0; padding-left:22px; max-width:86ch}
+  li{margin:5px 0}
+  a{color:var(--accent)}
+  code{font-family:var(--mono); font-size:.88em; background:#f1f3f6; padding:1px 5px; border-radius:4px; color:#22303c}
+  pre{background:#11161d; color:#e6edf3; padding:16px 18px; border-radius:10px; overflow:auto; font-size:12.8px; line-height:1.65; margin:14px 0}
+  pre code{background:none; padding:0; color:inherit; font-size:1em}
+  table{border-collapse:collapse; width:100%; margin:14px 0; font-size:13.4px; background:var(--panel); border:1px solid var(--line); border-radius:8px; overflow:hidden}
+  th,td{text-align:left; padding:9px 12px; border-bottom:1px solid var(--line-2); vertical-align:top}
+  th{background:#f4f6f9; font-weight:600; color:var(--ink-2); font-size:12.8px; white-space:nowrap}
+  tr:last-child td{border-bottom:none}
+  td,td code{overflow-wrap:anywhere}
+  .badge{display:inline-block; font-size:11.5px; line-height:1.5; padding:1px 7px; border-radius:999px; vertical-align:1px; white-space:nowrap; font-weight:600}
+  .b-fact{background:var(--accent-soft); color:var(--accent)}
+  .b-assume{background:var(--warn-soft); color:var(--warn)}
+  .b-todo{background:var(--info-soft); color:var(--info)}
+  .b-risk{background:var(--risk-soft); color:var(--risk)}
+  .callout{border:1px solid var(--line); border-left:3px solid var(--accent); background:var(--panel); padding:14px 18px; border-radius:0 8px 8px 0; margin:16px 0}
+  .callout.warn{border-left-color:var(--warn)}
+  .callout.risk{border-left-color:var(--risk)}
+  .callout p:first-child{margin-top:0} .callout p:last-child{margin-bottom:0}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:16px}
+  .card{border:1px solid var(--line); background:var(--panel); border-radius:10px; padding:16px 18px}
+  .card h4{margin-top:0}
+  figure{margin:18px 0}
+  figure iframe{width:100%; height:660px; border:1px solid var(--line); border-radius:10px; background:#fff}
+  figcaption{font-size:12.8px; color:var(--ink-3); margin-top:8px}
+  .kpi{display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin:18px 0}
+  .kpi div{border:1px solid var(--line); background:var(--panel); border-radius:10px; padding:12px 14px}
+  .kpi span{display:block; font-size:12px; color:var(--ink-3)}
+  .kpi b{font-size:19px; display:block; margin-top:2px}
+  footer{border-top:1px solid var(--line); padding-top:18px; color:var(--ink-3); font-size:12.8px}
+  .toc-note{font-size:12px; color:var(--ink-3); margin-top:16px; line-height:1.6}
+  @media (max-width:1080px){
+    .wrap{grid-template-columns:1fr}
+    nav{position:static; height:auto; border-right:none; border-bottom:1px solid var(--line)}
+    main{padding:28px 20px 72px}
+    .grid2,.kpi{grid-template-columns:1fr}
+  }
+  @media print{
+    nav{display:none}
+    .wrap{display:block}
+    main{padding:0}
+    body{background:#fff; font-size:11.5pt}
+    section{page-break-inside:auto}
+    h2{page-break-after:avoid}
+    pre,table,figure{page-break-inside:avoid}
+    figure iframe{height:520px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav>
+  <div class="brand">Qingli · 架构</div>
+  <p class="ver">双端架构设计初稿</p>
+  <div class="date">v0.1 · 2026-12-15 · 基于 an.qingli.app@5117903</div>
+  <ol>
+    <li><a href="#s0">0 · 摘要与结论</a></li>
+    <li><a href="#s1">1 · 现状核对</a></li>
+    <li><a href="#s2">2 · 蒸汽模式能力边界</a></li>
+    <li><a href="#s3">3 · 总体架构</a></li>
+    <li><a href="#s4">4 · 应用端模块划分</a></li>
+    <li><a href="#s5">5 · Web 端模块划分</a></li>
+    <li><a href="#s6">6 · 共享代码与契约层</a></li>
+    <li><a href="#s7">7 · 数据模型草案</a></li>
+    <li><a href="#s8">8 · 接口契约草案</a></li>
+    <li><a href="#s9">9 · 鉴权方案</a></li>
+    <li><a href="#s10">10 · 构建与发布</a></li>
+    <li><a href="#s11">11 · 关键取舍</a></li>
+    <li><a href="#s12">12 · 风险登记</a></li>
+    <li><a href="#s13">13 · 待验证清单</a></li>
+    <li><a href="#s14">14 · 下一步</a></li>
+    <li><a href="#s15">15 · 附录</a></li>
+  </ol>
+  <p class="toc-note">标注约定：<br>
+    <span class="badge b-fact">已核对</span> 仓库或官方文档可验证<br>
+    <span class="badge b-assume">假设</span> 依据不足，需确认<br>
+    <span class="badge b-todo">待验证</span> 有明确验证动作<br>
+    <span class="badge b-risk">风险</span> 需决策或缓解
+  </p>
+</nav>
+
+<main>
+<header class="doc">
+  <h1>清砾双端架构设计初稿</h1>
+  <p class="lead">面向 an.qingli.app（应用端，uni-app x 蒸汽模式，覆盖 App 与小程序）与 an.qingli.web（Web 端，Vue 3 蒸汽模式）的模块划分、共享契约层、数据与接口草案、鉴权、构建发布与风险登记。</p>
+  <div class="metabar">
+    <span><b>版本</b> v0.1（初稿，待评审）</span>
+    <span><b>证据基线</b> an.qingli.app @ 51179038dccd29233ac73879b3aafc2660cecafa</span>
+    <span><b>Web 端</b> 仓库不可读 · 全部结论均为假设</span>
+    <span><b>配套图</b> <a href="qingli-architecture.html">qingli-architecture.html</a></span>
+  </div>
+</header>
+
+<!-- ============ 0 ============ -->
+<section id="s0">
+  <h2><span class="num">0</span>摘要与结论</h2>
+  <p class="sub">先给判断，再给依据</p>
+
+  <div class="kpi">
+    <div><span>方向一致性</span><b>一致</b></div>
+    <div><span>可复用能力</span><b>≈ 0（脚手架）</b></div>
+    <div><span>阻塞项</span><b>3 项待确认</b></div>
+    <div><span>高风险</span><b>2 项</b></div>
+  </div>
+
+  <h3>结论一：技术方向与仓库现状不冲突，且已在配置中体现</h3>
+  <p><span class="badge b-fact">已核对</span> <code>manifest.json</code> 第 7–12 行的 <code>uni-app-x</code> 节点已声明 <code>vapor: true</code>、<code>styleIsolationVersion: "2"</code>、<code>vapor-render-target: "bytecode"</code>、<code>vapor-default-script-lang: "ts"</code>，即「uni-app x 蒸汽模式 + 字节码目标 + TS 脚本」已是既定事实，不需要再切换。同一文件第 16–31 行已保留 <code>mp-weixin / mp-alipay / mp-baidu / mp-toutiao</code> 节点，<code>vueVersion</code> 为 <code>3</code>，与「一套代码出 App + 小程序」相符。</p>
+
+  <h3>结论二：需要修正一处认知边界——小程序没有「蒸汽模式」</h3>
+  <p><span class="badge b-fact">已核对</span> DCloud 文档明确：蒸汽模式在鸿蒙（HBuilderX 5.0+）、iOS（5.11+）、Android（5.21+）、Web（5.41+）可用，<b>「小程序没有蒸汽模式的概念」</b>。因此「App 与小程序共用一套代码」成立，「蒸汽模式」只作用于 App 侧编译产物；小程序侧按 JS 运行时编译，能力基线更低。架构必须以<b>小程序的能力子集为下限</b>来写共享代码，否则会持续返工。</p>
+
+  <h3>结论三：仓库目前只有脚手架，没有可复用能力</h3>
+  <p><span class="badge b-fact">已核对</span> 全仓 10 个受控文件（见 §1），单个提交 <code>5117903 init:初始化仓库</code>。无 <code>package.json</code>、无 <code>vite.config.*</code>、无 <code>node_modules</code>、无 <code>uni_modules</code>、无任何业务页面（<code>pages.json</code> 仅注册 <code>pages/index/index</code>，内容仍是模板 Hello/logo）。结论：<b>这是 HBuilderX 托管的 uni-app x 工程</b>，构建链路由 IDE/CLI 提供，而不是 npm 脚本。这会直接影响 CI 与依赖管理方案（§10、§13）。</p>
+
+  <h3>结论四：架构主线（建议）</h3>
+  <ul>
+    <li><b>两端不共享 UI，只共享「契约 + 纯 TS 领域逻辑 + 设计 token」</b>。uni-app x 的 CSS 是 Web 子集、组件体系不同，跨端复用 UI 组件库是负收益。</li>
+    <li><b>契约以「生成」而非「发布 npm 包」的方式共享</b>：服务端产出 OpenAPI，CI 生成 TS 类型与轻量客户端，再同步进两个仓库。原因见 §6（uni-app x 无 package.json，能否消费 npm 包待验证）。</li>
+    <li><b>鉴权采用「短时 access token + 可轮换 refresh token」，网关统一校验</b>；App/小程序与 Web 的令牌存放位置不同，需分别设计。</li>
+    <li><b>构建发布分离三条流水线</b>：App（HBuilderX 云打包 + wgt 热更新）、小程序（HBuilderX 发行 → 微信开发者工具上传）、Web（Vite 构建 → 静态托管）。</li>
+  </ul>
+
+  <div class="callout warn">
+    <p><b>必须在动手前拍板的三件事：</b></p>
+    <p>① 服务端技术栈与数据库（本文接口/数据模型为草案，选型不同会影响实现）；② Web 端是否真的独立成仓、其 Vue 版本与蒸汽模式启用方式；③ App 首发平台是否只有 Android（<code>platformConfig.json</code> 当前 <code>targets</code> 只有 <code>APP-ANDROID</code>，若要出 iOS/鸿蒙需先确认该配置的作用域）。</p>
+  </div>
+</section>
+
+<!-- ============ 1 ============ -->
+<section id="s1">
+  <h2><span class="num">1</span>现状核对</h2>
+  <p class="sub">逐文件核对，只写文件里能看到的事实</p>
+
+  <table>
+    <thead><tr><th>文件</th><th>事实</th><th>架构含义</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><code>manifest.json</code></td>
+        <td>appid <code>__UNI__18AEB27</code>，versionName <code>1.0.0</code>，versionCode <code>"100"</code>（字符串）；<code>uni-app-x.vapor=true</code>；<code>vapor-render-target=bytecode</code>；<code>vapor-default-script-lang=ts</code>；<code>styleIsolationVersion="2"</code>；<code>mp-weixin.appid</code> 为空</td>
+        <td>蒸汽模式已开启；字节码目标=编译速度优先的默认档；小程序发行前必须填 AppID；<b>versionCode 官方定义为整数 1~2147483647，此处为字符串，建议改整数</b> <span class="badge b-todo">待验证</span></td>
+      </tr>
+      <tr>
+        <td><code>pages.json</code></td>
+        <td>仅 1 个页面 <code>pages/index/index</code>；<code>uniIdRouter: {}</code> 空节点；标题仍是 <code>uni-app x</code></td>
+        <td>无业务路由；<code>uniIdRouter</code> 存在说明可从 uni-id 体系切入登录态路由拦截，但当前未配置 <span class="badge b-assume">假设</span></td>
+      </tr>
+      <tr>
+        <td><code>platformConfig.json</code></td>
+        <td><code>targets: ["APP-ANDROID"]</code>，注释指向 ls-plugin 的 setting 文档</td>
+        <td>该文件语义来自插件/原生 SDK 的目标平台声明；当前只声明 Android。<b>它是否限制整体编译目标需确认</b>，不要据此断言「只能出 Android」 <span class="badge b-todo">待验证</span></td>
+      </tr>
+      <tr>
+        <td><code>App.uvue</code></td>
+        <td><code>&lt;script setup&gt;</code>（无 lang，按 manifest 默认走 ts）；<code>#ifdef APP-ANDROID || APP-HARMONY</code> 包裹返回键退出逻辑</td>
+        <td>已在使用条件编译处理平台差异，这是本项目跨端差异治理的既有范式</td>
+      </tr>
+      <tr>
+        <td><code>main.ts</code></td>
+        <td><code>createSSRApp(App)</code> 导出 <code>createApp()</code></td>
+        <td>标准 uni-app x 入口，与应用级初始化（鉴权恢复、全局错误处理）的挂载点</td>
+      </tr>
+      <tr>
+        <td><code>pages/index/index.uvue</code></td>
+        <td>模板页：logo + <code>ref('Hello')</code></td>
+        <td>无业务代码，可整页替换</td>
+      </tr>
+      <tr>
+        <td><code>uni.scss</code></td>
+        <td>uni-app 经典内置变量（<code>$uni-color-primary</code> 等）</td>
+        <td>SCSS 可用；可作为设计 token 的注入点，但变量集偏旧，建议自定义 token 文件覆盖</td>
+      </tr>
+      <tr>
+        <td><code>index.html</code></td>
+        <td>含 viewport 兼容脚本、<code>#app</code> 挂载点、<code>script src="/main"</code></td>
+        <td>本仓具备 Web(H5) 编译入口。若另有独立 Web 仓，需确认两者职责是否重叠 <span class="badge b-assume">假设</span></td>
+      </tr>
+      <tr>
+        <td><code>.gitignore</code></td>
+        <td><code>unpackage/</code>、<code>.DS_Store</code>、<code>.hbuilderx/</code>、<code>.hbuilderv/</code></td>
+        <td>确认是 HBuilderX 工程；编译产物与 IDE 本地配置不入库</td>
+      </tr>
+      <tr>
+        <td><code>package.json</code></td>
+        <td><b>不存在</b></td>
+        <td>无 npm 依赖清单、无脚本、无版本锁定；工程化能力（lint、单测、CI 脚本）目前为零</td>
+      </tr>
+      <tr>
+        <td>Git</td>
+        <td>单分支提交，origin <code>github.com/anshaolong/an.qingli.app</code></td>
+        <td>无历史可参考架构意图，本文所有结构均为新建</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout">
+    <p><b>核对小结：</b>「方向 → 仓库」一致；「方向 → 能力」几乎为零，属于从零搭建。真正需要纠正的只有一条认知：<b>蒸汽模式不是全平台的</b>，小程序必须按降级路径设计。</p>
+  </div>
+</section>
+
+<!-- ============ 2 ============ -->
+<section id="s2">
+  <h2><span class="num">2</span>蒸汽模式能力边界</h2>
+  <p class="sub">架构约束的来源，先列约束再划分模块</p>
+
+  <h3>2.1 平台支持矩阵</h3>
+  <table>
+    <thead><tr><th>目标</th><th>蒸汽模式</th><th>最低工具链</th><th>对本项目的影响</th></tr></thead>
+    <tbody>
+      <tr><td>Android</td><td>支持</td><td>HBuilderX 5.21+</td><td>首发主目标，仓库已配 <code>APP-ANDROID</code></td></tr>
+      <tr><td>iOS</td><td>支持</td><td>HBuilderX 5.11+</td><td>可用同一份 uvue 代码，无需另写</td></tr>
+      <tr><td>鸿蒙</td><td>支持</td><td>HBuilderX 5.0+</td><td><code>App.uvue</code> 已含 APP-HARMONY 分支</td></tr>
+      <tr><td>Web（uni-app x 编译）</td><td>支持（走 Vue Vapor 渲染）</td><td>HBuilderX 5.41+</td><td>与「独立 Vue 3 Web 仓」是两条路，需二选一（§5）</td></tr>
+      <tr><td>小程序（微信/支付宝/百度/抖音）</td><td><b>不支持</b></td><td>—</td><td>按 JS 运行时编译，能力基线最低，是共享代码的下限</td></tr>
+    </tbody>
+  </table>
+  <p><span class="badge b-fact">已核对</span> 来源：DCloud《蒸汽模式》文档。另：蒸汽模式最低支持 Android 6（VDOM 模式最低 Android 5），需与产品确认最低系统版本。</p>
+
+  <h3>2.2 编码约束（直接影响模块设计）</h3>
+  <table>
+    <thead><tr><th>约束</th><th>后果</th><th>架构对策</th></tr></thead>
+    <tbody>
+      <tr><td>仅支持组合式 API 与 <code>&lt;script setup&gt;</code>，不支持选项式、<code>mixins</code>、<code>app.mixin()</code></td><td>第三方库若用选项式即不可用</td><td>团队规范：一律 <code>script setup</code>；复用逻辑写组合式函数（<code>composables</code>）</td></tr>
+      <tr><td>无虚拟 DOM：不支持 <code>render()</code>、<code>h()</code>、返回 VNode 的 JSX/TSX</td><td>依赖 VNode 的组件库/工具必须适配或弃用</td><td>UI 组件只选官方 <code>uni-ui x</code> 或自研；禁止引入 vdom 时代的 UI 库</td></tr>
+      <tr><td>不支持 <code>app.config.globalProperties</code>、<code>$watch()</code>、<code>$forceUpdate()</code>、<code>v-memo</code></td><td>常见的「全局 $http / $store」写法失效</td><td>用模块导入 + 组合式函数替代；<code>main.ts</code> 只做应用级初始化</td></tr>
+      <tr><td>插槽不可用 <code>slots.default()</code> 判空；App 的 <code>useSlots()</code> 仅能判断存在性</td><td>「无内容时显示占位」的常见封装写法不可用</td><td>显式传 <code>hasXxx</code> 布尔属性，或在组件内部用 <code>&lt;slot/&gt;</code> + CSS 控制</td></tr>
+      <tr><td>自定义指令：App 暂不支持；Web 只支持函数式 Vapor 指令</td><td>按钮权限、点击防抖等指令方案不可行</td><td>权限/防抖下沉为组合式函数与组件属性</td></tr>
+      <tr><td>动态导入 <code>import()</code>：Android/iOS 蒸汽模式与小程序均不支持（Web 支持）</td><td>按需加载、代码分割只能靠分包</td><td>用 <code>pages.json</code> 分包 + 静态导入；路由级懒加载不可用</td></tr>
+      <tr><td>第三方插件需专门适配，仅声明「支持 Vue 3」不代表支持蒸汽模式</td><td>选型面变窄</td><td>建立「依赖准入清单」，引入前在 App + 小程序双端冒烟</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout warn">
+    <p><span class="badge b-fact">已核对</span> 脚本语言：HBuilderX 5.31 起 <code>lang</code> 可独立取 <code>uts / ts / js</code>；此前统一 uts2js 且不能手动指定。本仓库 <code>vapor-default-script-lang: ts</code>，页面未写 <code>lang</code> 时按 <b>ts</b> 编译（类型在运行时擦除）。因此<b>不要手动写 <code>lang="uts"</code></b>，除非有明确的原生强类型需求。</p>
+  </div>
+
+  <h3>2.3 Web 端（Vue 3 蒸汽模式）</h3>
+  <p><span class="badge b-assume">假设</span> Web 端仓库当前账号不可读，以下为公开资料事实 + 待确认项，不能作为已实现结论：</p>
+  <ul>
+    <li><span class="badge b-fact">已核对</span> Vue 3.6 已发布，Vapor 是<b>按组件 opt-in</b> 的编译策略（<code>&lt;script setup vapor&gt;</code> 等写法），仅支持组合式，支持 Vue API 的子集，不支持选项式。</li>
+    <li><span class="badge b-fact">已核对</span> Vapor 组件与 VDOM 组件可共存，跨渲染模式嵌套需安装 <code>vaporInteropPlugin</code>。这意味着「老组件/三方库走 VDOM，新页面走 Vapor」是可行的渐进路径。</li>
+    <li><span class="badge b-assume">假设</span> an.qingli.web 具体版本、是否启用 Vapor、路由/状态/UI 库选型均未知，若其 UI 库强依赖 VDOM 或选项式，则 Vapor 只能局部启用。</li>
+  </ul>
+</section>
+
+<!-- ============ 3 ============ -->
+<section id="s3">
+  <h2><span class="num">3</span>总体架构</h2>
+  <p class="sub">一张图 + 分层职责</p>
+
+  <figure>
+    <iframe src="qingli-architecture.html" title="清砾双端整体架构图" loading="lazy"></iframe>
+    <figcaption>交互式架构图（可缩放/切主题/导出）。单独打开：<a href="qingli-architecture.html">qingli-architecture.html</a>。图中橙色虚线为「构建期依赖」，绿色/红色实线为运行期请求。</figcaption>
+  </figure>
+
+  <h3>3.1 分层与职责</h3>
+  <table>
+    <thead><tr><th>层</th><th>运行位置</th><th>职责</th><th>不做什么</th></tr></thead>
+    <tbody>
+      <tr><td>表现层</td><td>App / 小程序 / 浏览器</td><td>页面、组件、交互状态、平台差异适配</td><td>不直接拼 URL、不处理令牌刷新细节</td></tr>
+      <tr><td>应用层（组合式函数）</td><td>客户端</td><td>用例编排：登录、加载列表、提交表单、错误呈现</td><td>不写平台 API 分支（下沉到适配层）</td></tr>
+      <tr><td>领域层（纯 TS）</td><td>客户端（三端共用）</td><td>实体类型、状态机、校验、格式化、错误码映射</td><td>不依赖 <code>uni.*</code>、不依赖 DOM</td></tr>
+      <tr><td>数据访问层</td><td>客户端</td><td>HTTP 客户端、拦截器、令牌存取、缓存</td><td>不含业务规则</td></tr>
+      <tr><td>平台适配层</td><td>客户端</td><td>存储、网络、分享、扫码、推送等 <code>uni.*</code> 封装与条件编译</td><td>不暴露平台细节给上层</td></tr>
+      <tr><td>接入层</td><td>服务端</td><td>TLS 终止、路由、限流、统一鉴权校验、trace 注入</td><td>不写业务逻辑</td></tr>
+      <tr><td>业务 API</td><td>服务端</td><td>领域用例、事务、权限判定</td><td>不直接签发令牌</td></tr>
+      <tr><td>鉴权服务</td><td>服务端</td><td>登录、令牌签发/轮换/撤销、风控</td><td>不承载业务数据</td></tr>
+    </tbody>
+  </table>
+
+  <h3>3.2 端到端请求路径</h3>
+  <pre><code>客户端页面
+  → 组合式函数（useXxx）
+    → 数据访问层 request()  ← 注入 Authorization: Bearer &lt;access&gt;
+      → HTTPS 接入层  ← 校验签名/过期/租户，注入 trace_id
+        → 业务 API  ← 校验 scope，落库，写审计
+          → 鉴权服务（需要时） / 主数据库</code></pre>
+  <p>约定：<b>客户端不直连鉴权服务</b>，登录/刷新也走接入层统一入口（图中 gateway→auth 的「登录 / 刷新」边），以便限流、验证码风控、审计在一个点完成。</p>
+</section>
+
+<!-- ============ 4 ============ -->
+<section id="s4">
+  <h2><span class="num">4</span>应用端模块划分（an.qingli.app）</h2>
+  <p class="sub">一套 uvue 代码，App + 小程序，差异用条件编译与适配层隔离</p>
+
+  <h3>4.1 建议目录结构</h3>
+  <pre><code>an.qingli.app/
+├─ pages/                 # 主包页面（首屏 + 高频页）
+│  ├─ index/index.uvue
+│  └─ login/index.uvue
+├─ pages-sub/             # 分包（小程序主包体积约束，动态导入不可用只能靠分包）
+│  ├─ order/...
+│  └─ settings/...
+├─ components/            # 展示组件，只接收 props / 抛事件
+├─ composables/           # 组合式函数（useAuth / useList / useForm）
+├─ domain/                # 纯 TS：实体、状态机、校验、格式化、错误码
+├─ data/                  # 请求封装、拦截器、DTO ↔ 领域模型映射
+├─ platform/              # 平台适配：storage / net / device / share，含 #ifdef
+├─ contract/              # 生成产物：API 类型、错误码枚举（勿手改）
+├─ styles/                # design tokens（SCSS）+ 全局公共样式
+├─ static/                # 图片/字体等静态资源（uni-app x 会整体拷贝）
+└─ uni_modules/           # 官方或自研的蒸汽模式兼容组件</code></pre>
+
+  <div class="callout">
+    <p><b>两条硬性目录规则</b>（来自 uni-app x 编译规则）：① 参与编译的代码（<code>.ts/.uvue/.scss</code>）绝不能放进 <code>static/</code>，否则会被打进包体两次并触发重复热更新；② 变量拼接路径的静态资源不会被编译器识别，图片必须放 <code>static/</code> 并用绝对路径引用。</p>
+  </div>
+
+  <h3>4.2 模块边界规则</h3>
+  <table>
+    <thead><tr><th>规则</th><th>说明</th><th>违反后果</th></tr></thead>
+    <tbody>
+      <tr><td>页面不直接调用 <code>uni.request</code></td><td>必须经 <code>data/request</code> 封装</td><td>令牌、重试、错误码处理四处扩散，小程序与 App 行为分叉</td></tr>
+      <tr><td><code>domain/</code> 禁止 import <code>uni.*</code> 与任何 <code>.uvue</code></td><td>保证可被单测、可原样复制到 Web 端</td><td>领域逻辑与平台耦合，共享层失效</td></tr>
+      <tr><td>平台差异只允许出现在 <code>platform/</code> 与页面级 <code>#ifdef</code></td><td>以能力查询优先，编译期分支次之</td><td>条件编译碎片化，三端不可回归</td></tr>
+      <tr><td>组件不感知登录态</td><td>权限通过 props/插槽由页面决定</td><td>登录态泄漏到展示层，测试困难</td></tr>
+    </tbody>
+  </table>
+
+  <h3>4.3 App 与小程序的能力差异清单（最低基线的来源）</h3>
+  <table>
+    <thead><tr><th>能力</th><th>App（蒸汽模式）</th><th>小程序</th><th>策略</th></tr></thead>
+    <tbody>
+      <tr><td>渲染</td><td>原生渲染管线 + 字节码</td><td>JS 运行时 + 小程序渲染层</td><td>UI 只使用两端都稳定的组件；长列表在 App 可用 <code>list-view</code>，小程序降级为普通列表</td></tr>
+      <tr><td>拍平（flatten）优化</td><td>支持，但有 CSS 限制（无 z-index、不支持部分 background 属性等）</td><td>无此概念</td><td>不依赖拍平特性做视觉，避免两端不一致</td></tr>
+      <tr><td>wgt 热更新</td><td>支持（zstd 包体 + sha256 验签）</td><td>不支持（走小程序平台审核发布）</td><td>发布节奏必须按「小程序审核周期」排期</td></tr>
+      <tr><td>令牌安全存储</td><td>可用平台安全存储（具体 API 待验证）</td><td>仅 <code>uni.setStorage*</code>，不抗逆向</td><td>refresh token 有效期与设备绑定策略按端区分</td></tr>
+      <tr><td>动态导入</td><td>不支持</td><td>不支持</td><td>统一用分包</td></tr>
+    </tbody>
+  </table>
+  <p><span class="badge b-todo">待验证</span> 上表「安全存储」一行：uni-app x 是否提供类似 Keychain/Keystore 的加密存储 API，需查对应平台 API 文档后确认；在确认前不要把它写进方案承诺。</p>
+</section>
+
+<!-- ============ 5 ============ -->
+<section id="s5">
+  <h2><span class="num">5</span>Web 端模块划分（an.qingli.web）</h2>
+  <p class="sub">仓库不可读，本章全部为假设，需按 §13 逐条确认</p>
+
+  <div class="callout warn">
+    <p><span class="badge b-assume">假设</span> 当前账号无 an.qingli.web 读取权限，无法核实版本、构建配置、路由与状态方案。以下结构按 Vue 3 + Vite + 蒸汽模式的通行形态给出，<b>不作为既成事实</b>；确认后需据此修订本章。</p>
+  </div>
+
+  <h3>5.1 建议结构（假设基线）</h3>
+  <pre><code>an.qingli.web/
+├─ src/
+│  ├─ main.ts                # createApp / 或 Vapor 入口；必要时 vaporInteropPlugin
+│  ├─ router/
+│  ├─ views/                 # 路由级页面
+│  ├─ components/
+│  ├─ composables/
+│  ├─ domain/                # 与 App 端同源的纯 TS 逻辑（同步机制见 §6）
+│  ├─ api/                   # 请求封装 + 拦截器
+│  ├─ contract/              # 生成产物（与 App 端同一份）
+│  └─ styles/tokens.scss
+├─ index.html
+├─ vite.config.ts
+└─ package.json</code></pre>
+
+  <h3>5.2 Vapor 在 Web 端的启用策略（建议）</h3>
+  <ol>
+    <li><b>默认全站 Vapor</b>：仅当自有组件全部满足「组合式 + 模板 + 无 VNode」时可行。</li>
+    <li><b>渐进 Vapor（推荐）</b>：新页面/new 组件走 Vapor；既有页面与第三方 UI 库保持 VDOM，通过 <code>vaporInteropPlugin</code> 互操作。代价是包体同时包含两套运行时，收益是风险可控。</li>
+    <li><b>禁止混用写法</b>：Vapor 组件内不得出现选项式 API、<code>render()</code>、<code>h()</code>、<code>v-memo</code> 等（与 §2.2 同一套约束）。</li>
+  </ol>
+  <p><span class="badge b-todo">待验证</span> Web 端是否已启用 Vapor、启用粒度（全局 or 按组件）、所选 UI 库的 Vapor 兼容性、是否使用 SSR（SSR 与 Vapor 的组合有已知限制，例如选项式 <code>asyncData</code>/<code>fetchKey</code> 不可用）。</p>
+
+  <h3>5.3 与 uni-app x Web 编译的关系（需要决策）</h3>
+  <p>uni-app x 本身可编译出 Web 产物（架构图与 §2.1 已说明）。因此存在两条路线，<b>二选一，不要并行</b>：</p>
+  <table>
+    <thead><tr><th>路线</th><th>优点</th><th>代价</th><th>适用</th></tr></thead>
+    <tbody>
+      <tr><td>A. 独立 Vue 3 仓库出 Web（当前方向）</td><td>Web 可自由用 DOM 生态、SEO/SSR、富文本与图表库；团队不受 uvue CSS 子集限制</td><td>UI 与页面需写两遍；契约与领域层必须靠同步机制</td><td>Web 是正式对外站点、页面形态差异大</td></tr>
+      <tr><td>B. uni-app x 同仓出 Web</td><td>一套代码全平台，维护成本最低</td><td>受 uvue 组件与 CSS 子集约束，Web 体验与生态受限</td><td>Web 只是「能用就行」的附属端</td></tr>
+    </tbody>
+  </table>
+  <p>当前方向为 A，本文按 A 设计；<b>请确认 Web 是否需要 SEO/SSR</b>，这决定 Web 端是否引入 SSR 框架，也决定鉴权改用 Cookie。</p>
+</section>
+
+<!-- ============ 6 ============ -->
+<section id="s6">
+  <h2><span class="num">6</span>共享代码与契约层</h2>
+  <p class="sub">哪些能共享、哪些不能、怎么同步</p>
+
+  <h3>6.1 三档共享边界</h3>
+  <table>
+    <thead><tr><th>档位</th><th>内容</th><th>可共享</th><th>理由</th></tr></thead>
+    <tbody>
+      <tr><td>① 契约</td><td>OpenAPI 描述、生成的 TS 类型、错误码枚举、常量</td><td><b>完全共享</b></td><td>纯类型与常量，无运行时平台依赖</td></tr>
+      <tr><td>② 领域逻辑</td><td>实体校验、状态机、金额/时间格式化、错误码 → 文案映射</td><td><b>共享（纯 TS 子集）</b></td><td>不触碰 DOM、不触碰 <code>uni.*</code>；需限定可用语法（两端编译器不同）</td></tr>
+      <tr><td>③ 展示层</td><td>页面、组件、样式</td><td><b>不共享</b></td><td>uvue 组件体系与 CSS 子集 ≠ Web DOM；强行共享会同时降低两端质量</td></tr>
+    </tbody>
+  </table>
+
+  <h3>6.2 同步机制（推荐方案 A：生成 + 同步脚本）</h3>
+  <pre><code>服务端仓库：openapi.yaml（唯一真源）
+        │  CI：openapi-typescript / 自研生成器
+        ▼
+  contract 生成产物（types.ts, error-codes.ts, client.ts）
+        │  同步脚本（复制 + 校验 + 生成 CHANGELOG）
+        ├──────────────► an.qingli.app/contract/
+        └──────────────► an.qingli.web/src/contract/
+                          两端 CI 校验：生成产物哈希一致，否则失败</code></pre>
+  <ul>
+    <li><b>为什么不用 npm 包</b>：an.qingli.app 无 <code>package.json</code>，是否能消费 <code>node_modules</code> 尚未验证 <span class="badge b-todo">待验证</span>；在验证通过前，复制式同步是零风险方案。</li>
+    <li><b>防漂移</b>：生成产物头部写入「源 commit + 生成时间 + 哈希」；两端 CI 比对哈希，不一致即红灯。人工禁止编辑 <code>contract/</code>。</li>
+    <li><b>演进</b>：若后续验证 uni-app x 支持 npm 依赖，再把方案 A 升级为私有 registry 包，接口不变（仍从 <code>contract/</code> 导入）。</li>
+  </ul>
+
+  <h3>6.3 设计 token 的共享</h3>
+  <p>同一份 <code>tokens.json</code>（颜色/字号/间距/圆角）生成两份产物：App 端 <code>styles/_tokens.scss</code>（uni-app x 支持 SCSS），Web 端 <code>tokens.css</code>（CSS 变量）。<b>不共享组件，只共享度量</b>。理由：uvue 的 CSS 是 Web 子集，反向共享（Web → uvue）必然踩到不支持属性。</p>
+</section>
+
+<!-- ============ 7 ============ -->
+<section id="s7">
+  <h2><span class="num">7</span>数据模型草案</h2>
+  <p class="sub">先定平台域（与业务无关、必须有的），业务域待产品确认后补</p>
+
+  <div class="callout warn">
+    <p><span class="badge b-assume">假设</span> 清砾的业务域（做什么行业、核心对象是什么）尚未在仓库中体现，本文只给<b>平台域</b>的确定模型与<b>业务域</b>的建模范式。请产品给出核心实体后再补 DDL。</p>
+  </div>
+
+  <h3>7.1 平台域（必需）</h3>
+  <table>
+    <thead><tr><th>表</th><th>关键字段</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td><code>user</code></td><td><code>id</code> (pk, 雪花/UUID), <code>status</code>, <code>created_at</code>, <code>updated_at</code></td><td>账号主表，只放身份与状态，不放业务资料</td></tr>
+      <tr><td><code>user_identity</code></td><td><code>id</code>, <code>user_id</code> (fk), <code>provider</code> (phone/wechat/apple), <code>identifier</code>, <code>secret_hash</code></td><td>一个用户可绑定多种登录方式；<code>(provider, identifier)</code> 唯一</td></tr>
+      <tr><td><code>user_profile</code></td><td><code>user_id</code> (pk/fk), <code>nickname</code>, <code>avatar_url</code>, <code>locale</code></td><td>展示资料，与身份表分离，便于注销时软清除</td></tr>
+      <tr><td><code>device</code></td><td><code>id</code>, <code>user_id</code>, <code>platform</code> (android/ios/harmony/mp-weixin/web), <code>device_no</code>, <code>last_seen_at</code></td><td>设备维度风控与「登录设备管理」的数据基础</td></tr>
+      <tr><td><code>refresh_token</code></td><td><code>id</code>, <code>user_id</code>, <code>device_id</code>, <code>token_hash</code>, <code>expires_at</code>, <code>revoked_at</code>, <code>rotated_from</code></td><td>只存哈希；轮换链用于重放检测</td></tr>
+      <tr><td><code>verification_code</code></td><td><code>id</code>, <code>scene</code>, <code>target</code>, <code>code_hash</code>, <code>expires_at</code>, <code>attempts</code></td><td>短信/邮箱验证码；建议落缓存 + 异步归档</td></tr>
+      <tr><td><code>audit_log</code></td><td><code>id</code>, <code>actor_id</code>, <code>action</code>, <code>target</code>, <code>ip</code>, <code>trace_id</code>, <code>created_at</code></td><td>登录、改密、注销等敏感操作留痕</td></tr>
+    </tbody>
+  </table>
+
+  <h3>7.2 通用约定</h3>
+  <ul>
+    <li>主键：字符串 ID（雪花或 ULID），<b>不用自增</b>，便于未来分库与对外暴露。</li>
+    <li>时间：一律 UTC 存储，接口用 ISO-8601 带时区（<code>2026-12-15T10:00:00+08:00</code>），客户端按本地时区渲染。</li>
+    <li>软删除：<code>deleted_at</code>（NULL 表示未删）；涉及账号注销的需配套匿名化策略。</li>
+    <li>金额（若业务涉及）：整数最小货币单位，禁止浮点。</li>
+    <li>所有写操作带 <code>updated_at</code> 与 <code>version</code>（乐观锁）字段。</li>
+  </ul>
+
+  <h3>7.3 业务域建模范式（示例，非最终实体）</h3>
+  <pre><code>-- 示例：所有业务表都应具备的骨架
+CREATE TABLE &lt;entity&gt; (
+  id          VARCHAR(32)  PRIMARY KEY,
+  owner_id    VARCHAR(32)  NOT NULL REFERENCES "user"(id),
+  status      VARCHAR(24)  NOT NULL,      -- 状态机取值，集中在 domain/ 里枚举
+  payload     JSONB        NULL,          -- 仅放易变、无需索引的扩展字段
+  version     INTEGER      NOT NULL DEFAULT 0,
+  created_at  TIMESTAMPTZ  NOT NULL,
+  updated_at  TIMESTAMPTZ  NOT NULL,
+  deleted_at  TIMESTAMPTZ  NULL
+);
+CREATE INDEX ON &lt;entity&gt;(owner_id, status) WHERE deleted_at IS NULL;</code></pre>
+  <p>约束：状态字段只能由 <code>domain/</code> 中定义的状态机迁移，接口层不得直接置值——保证三端与后端对状态的理解一致。</p>
+</section>
+
+<!-- ============ 8 ============ -->
+<section id="s8">
+  <h2><span class="num">8</span>接口契约草案</h2>
+  <p class="sub">与实现无关的 HTTP 约定，服务端选型后仍可沿用</p>
+
+  <h3>8.1 基础约定</h3>
+  <table>
+    <tbody>
+      <tr><th>风格</th><td>REST + JSON，前缀 <code>/api/v1</code>；破坏性变更升 <code>v2</code>，不做同版本内字段语义变更</td></tr>
+      <tr><th>编码</th><td>UTF-8；<code>Content-Type: application/json</code>；文件走独立上传签名接口，不塞进 JSON</td></tr>
+      <tr><th>鉴权</th><td><code>Authorization: Bearer &lt;access_token&gt;</code>；Web 若改 Cookie 方案则同源自动携带</td></tr>
+      <tr><th>链路</th><td>请求头 <code>X-Trace-Id</code>（客户端可传，缺失则由网关生成），响应回显同值</td></tr>
+      <tr><th>幂等</th><td>写接口支持 <code>Idempotency-Key</code>，服务端保留 24h 结果</td></tr>
+      <tr><th>分页</th><td>游标分页：<code>?limit=20&amp;cursor=xxx</code>，返回 <code>next_cursor</code>；偏移分页仅用于后台</td></tr>
+      <tr><th>时间/时区</th><td>ISO-8601 带偏移；服务端不做本地化</td></tr>
+    </tbody>
+  </table>
+
+  <h3>8.2 统一响应包</h3>
+  <pre><code>// 成功
+{
+  "code": 0,
+  "message": "ok",
+  "data": { },
+  "trace_id": "9f2c1e..."
+}
+
+// 失败（HTTP 状态码同时表达类别：4xx 客户端、5xx 服务端）
+{
+  "code": 40101,
+  "message": "登录已过期",
+  "data": null,
+  "trace_id": "9f2c1e...",
+  "details": { "field": "code" }
+}</code></pre>
+  <p>约定：<code>code</code> 为 5 位业务码（<code>域(2) + 序号(3)</code>），<b>客户端只按 <code>code</code> 分支，不解析 <code>message</code></b>；<code>message</code> 仅用于日志与兜底展示，正式文案由 <code>domain/error-messages</code> 按 code 映射（三端共用）。</p>
+
+  <h3>8.3 核心端点（首版）</h3>
+  <table>
+    <thead><tr><th>方法 &amp; 路径</th><th>用途</th><th>鉴权</th><th>要点</th></tr></thead>
+    <tbody>
+      <tr><td><code>POST /api/v1/auth/code</code></td><td>发送短信/邮箱验证码</td><td>否</td><td>按手机号+IP 双维度限流；图形验证码人机校验在阈值后触发</td></tr>
+      <tr><td><code>POST /api/v1/auth/login</code></td><td>验证码登录 / 小程序 <code>code</code> 换取会话</td><td>否</td><td>返回 access + refresh + 用户摘要；记录 <code>device_id</code></td></tr>
+      <tr><td><code>POST /api/v1/auth/refresh</code></td><td>刷新令牌</td><td>refresh</td><td>轮换 refresh，检测重放即全量撤销该设备会话</td></tr>
+      <tr><td><code>POST /api/v1/auth/logout</code></td><td>登出</td><td>是</td><td>撤销当前设备 refresh，access 加入短期黑名单</td></tr>
+      <tr><td><code>GET /api/v1/me</code></td><td>当前用户资料</td><td>是</td><td>返回 profile + 权限 scope 列表</td></tr>
+      <tr><td><code>PATCH /api/v1/me</code></td><td>更新资料</td><td>是</td><td>字段级校验，返回更新后的聚合</td></tr>
+      <tr><td><code>GET /api/v1/app/version</code></td><td>版本检查 / wgt 热更新提示</td><td>否</td><td>入参 platform + versionCode；返回是否强制更新与包地址</td></tr>
+      <tr><td><code>POST /api/v1/uploads/policy</code></td><td>获取文件直传签名</td><td>是</td><td>服务端限定内容类型与大小，客户端直传对象存储</td></tr>
+    </tbody>
+  </table>
+  <p>以上为骨架，业务端点待产品需求确定后按同一规范追加。</p>
+
+  <h3>8.4 契约样例（OpenAPI 片段）</h3>
+  <pre><code>paths:
+  /api/v1/auth/login:
+    post:
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider]
+              properties:
+                provider:   { type: string, enum: [phone_code, wechat_mp] }
+                phone:      { type: string }
+                code:       { type: string }
+                device_no:  { type: string }
+      responses:
+        "200":
+          description: 登录成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResult"
+components:
+  schemas:
+    LoginResult:
+      type: object
+      required: [access_token, refresh_token, expires_in, user]
+      properties:
+        access_token:  { type: string }
+        refresh_token: { type: string }
+        expires_in:    { type: integer, description: access 有效期（秒） }
+        user:          { $ref: "#/components/schemas/UserSummary" }</code></pre>
+  <p>该文件是 §6 生成流程的唯一真源，客户端 <code>contract/</code> 目录的全部内容都由它派生。</p>
+</section>
+
+<!-- ============ 9 ============ -->
+<section id="s9">
+  <h2><span class="num">9</span>鉴权方案</h2>
+  <p class="sub">双令牌 + 网关统一校验 + 设备维度撤销</p>
+
+  <h3>9.1 令牌设计</h3>
+  <table>
+    <thead><tr><th>令牌</th><th>形态</th><th>有效期（建议）</th><th>存放</th><th>撤销方式</th></tr></thead>
+    <tbody>
+      <tr><td>access</td><td>JWT（HS256 或 RS256），含 <code>sub / device_id / scope / exp</code></td><td>15 分钟</td><td>内存 + 本地持久化（按端）</td><td>短过期 + 黑名单兜底</td></tr>
+      <tr><td>refresh</td><td>不透明随机串，服务端只存哈希</td><td>30 天（滑动，轮换）</td><td>按端策略，见 9.3</td><td>DB 标记 <code>revoked_at</code>，可精确到设备</td></tr>
+    </tbody>
+  </table>
+
+  <h3>9.2 登录与刷新时序</h3>
+  <pre><code>客户端                     接入层                 鉴权服务            主库
+  │  POST /auth/code ────────►│ 限流/人机校验 ────────►│ 生成码 ──────────►│
+  │◄──────────────────────────┴───────────────────────┴───────────────────┤
+  │  POST /auth/login ───────►│ ─────────────────────►│ 校验码/换取 openid │
+  │                                                    │ 建 user/device ──►│
+  │◄──── access + refresh ─────┴───────────────────────┴───────────────────┤
+  │  GET /api/v1/xxx (Bearer) ►│ 验签+过期+租户 ───────────────────────────►│ 业务 API
+  │◄──── 401 code=40101 ───────┤
+  │  POST /auth/refresh ──────►│ ─────────────────────►│ 校验哈希/轮换 ───►│
+  │◄──── 新 access + 新 refresh┴───────────────────────┴───────────────────┤</code></pre>
+
+  <h3>9.3 三端令牌存放（关键差异）</h3>
+  <table>
+    <thead><tr><th>端</th><th>access</th><th>refresh</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td>App（Android/iOS/鸿蒙）</td><td>内存优先，冷启动用安全存储恢复</td><td>平台安全存储</td><td><span class="badge b-todo">待验证</span> uni-app x 的安全存储 API 名称与可用平台；确认前按「加密后写入本地存储」降级实现</td></tr>
+      <tr><td>小程序</td><td>内存</td><td><code>uni.setStorageSync</code>（平台沙箱）</td><td>不抗逆向，靠短有效期 + 设备绑定 + 异常登录风控兜底</td></tr>
+      <tr><td>Web</td><td>内存（页面刷新后靠 refresh 换）</td><td><b>HttpOnly + Secure + SameSite=Lax Cookie</b></td><td>避免 localStorage 被 XSS 读取；若前后端跨站部署则需 <code>SameSite=None</code> + CSRF Token</td></tr>
+    </tbody>
+  </table>
+
+  <h3>9.4 授权模型</h3>
+  <ul>
+    <li><b>scope 授权</b>：access 里带最小权限集（如 <code>profile:read order:write</code>），网关校验签名与过期，业务 API 校验 scope。适合当前规模，不引入 RBAC 表。</li>
+    <li><b>演进预留</b>：当出现后台角色/多租户时，在 <code>user_role</code> 表扩展，令牌内只放角色 ID，权限点由服务端解析（避免令牌膨胀）。</li>
+    <li><b>登录态恢复</b>：App 端在 <code>App.uvue onLaunch</code> 里静默刷新；Web 端在路由守卫首次导航前完成，避免闪烁。</li>
+  </ul>
+
+  <h3>9.5 安全基线</h3>
+  <ul>
+    <li>验证码 5 分钟内有效、最多 5 次尝试、同手机号 60s 冷却、同 IP 小时级上限。</li>
+    <li>refresh 轮换 + 重放检测：同一 refresh 二次使用即撤销该设备全部令牌并记审计。</li>
+    <li>敏感操作（改密、注销、换绑）需二次验证。</li>
+    <li>全站 HTTPS；HSTS；<code>X-Trace-Id</code> 贯穿日志，禁止在日志中打印令牌与验证码明文。</li>
+  </ul>
+</section>
+
+<!-- ============ 10 ============ -->
+<section id="s10">
+  <h2><span class="num">10</span>构建与发布</h2>
+  <p class="sub">三条流水线，工具链事实与待验证项分开写</p>
+
+  <h3>10.1 工具链事实</h3>
+  <table>
+    <thead><tr><th>事实</th><th>依据</th><th>影响</th></tr></thead>
+    <tbody>
+      <tr><td>uni-app x 不支持用 CLI 创建项目；HBuilderX 创建的项目可用 HBuilderX 的 cli 命令行打包</td><td>DCloud 工程化文档</td><td>CI 不能 <code>npm run build</code>，必须走 HBuilderX CLI</td></tr>
+      <tr><td>HBuilder cli 自 5.36 起支持；蒸汽模式的 R8/mapping/dSYM 打包参数需 5.41+</td><td>DCloud 发行文档</td><td>发布机 HBuilderX 版本必须 ≥ 5.41</td></tr>
+      <tr><td>编译器基于 Vite 扩展，条件编译与环境变量配置与 uni-app vue3 编译器一致</td><td>DCloud 编译器文档</td><td>可用 <code>.env</code> 与 <code>process.env</code> 管理多环境</td></tr>
+      <tr><td>HBuilderX 不支持 Linux（uni-app 文档结论，uni-app x 同类）</td><td>uni-app CLI 文档</td><td><span class="badge b-todo">待验证</span> 若确认，CI 需 Windows/macOS runner 或局域网内发布机</td></tr>
+      <tr><td>App 蒸汽模式热更新包为 zstd 格式，内置 sha256 验签</td><td>DCloud 对比文档</td><td>热更新可作紧急修复通道，但需服务端签名与灰度</td></tr>
+    </tbody>
+  </table>
+
+  <h3>10.2 应用端（App）</h3>
+  <pre><code>开发：HBuilderX 打开工程 → 运行到 Android 基座（建议自定义基座，含原生插件时必选）
+      · 修改代码后若无热更新，勾选「清理构建缓存」重试（编译缓存存在 unpackage/）
+发布：版本号 versionName / versionCode（manifest.json，versionCode 为整数且必须递增）
+      → 发行 → App 云打包（或本地打包，需原生环境）
+      → 产出 apk/aab（Android）、ipa（iOS，需证书与描述文件）
+      → 上架：应用商店审核
+热更：制作 wgt 包 → 上传对象存储 → /app/version 下发 → 客户端校验 sha256 后安装</code></pre>
+  <p><span class="badge b-todo">待验证</span> 正式包签名方式（DCloud 公共证书 vs 自有证书）、渠道包策略、以及是否需要在 <code>manifest.json</code> 中补 <code>app.distribute.icons</code>（当前图标路径为空）。</p>
+
+  <h3>10.3 小程序</h3>
+  <pre><code>1. 在 manifest.json → mp-weixin.appid 填入真实 AppID（当前为空，无法发行）
+2. HBuilderX：发行 → 小程序-微信（生成编译产物）
+3. 微信开发者工具导入产物目录 → 预览/上传 → 提交审核 → 发布
+4. 注意：主包体积约束；因动态导入不可用，代码按 pages-sub 分包
+5. 因蒸汽模式不可用，发布前必须在真机（iOS + Android）各回归一轮</code></pre>
+
+  <h3>10.4 Web 端</h3>
+  <pre><code>npm ci → npm run build → 产物上传对象存储/CDN → 灰度或直接切换
+（具体命令与目录以 an.qingli.web 实际 package.json 为准 —— 当前无法读取，不做假设）</code></pre>
+  <p><span class="badge b-assume">假设</span> Web 端使用 Vite 构建并静态托管；若采用 SSR/边缘渲染，本节的发布流程需替换。</p>
+
+  <h3>10.5 环境与配置</h3>
+  <table>
+    <thead><tr><th>项</th><th>做法</th><th>备注</th></tr></thead>
+    <tbody>
+      <tr><td>环境划分</td><td>dev / staging / prod 三套；API 基址与第三方 AppID 全部走配置</td><td>App 端用 <code>.env</code> + 条件编译；禁止把 prod 域名硬编码进页面</td></tr>
+      <tr><td>密钥</td><td>客户端只允许出现「公开标识」（AppID、公钥）；任何 secret 只能放服务端</td><td>打包产物可被反编译</td></tr>
+      <tr><td>分支策略</td><td><code>main</code> 保护 + 功能分支 PR；发布打 tag <code>app-v1.0.0</code> / <code>web-v1.0.0</code></td><td>当前在 <code>trae/agent-*</code> 分支上作业，合入前请回 <code>main</code> 流程</td></tr>
+    </tbody>
+  </table>
+
+  <h3>10.6 上线检查清单（首版）</h3>
+  <ul>
+    <li>☐ manifest 中 <code>appid</code>、<code>mp-weixin.appid</code>、图标、启动图、版本号均为真实值</li>
+    <li>☐ 三端（Android/iOS、微信小程序、Web）核心流程真机冒烟通过</li>
+    <li>☐ 接口基址指向 prod，且无调试开关/日志泄漏</li>
+    <li>☐ 隐私政策与权限声明（相机/相册/定位等）与实际调用一致</li>
+    <li>☐ 令牌过期、断网、弱网、接口 5xx 的降级路径已验证</li>
+    <li>☐ 数据库备份与回滚脚本就绪；Web 端可秒级回退上一版静态资源</li>
+    <li>☐ 监控与告警：错误率、P95 延迟、登录失败率、崩溃率</li>
+  </ul>
+</section>
+
+<!-- ============ 11 ============ -->
+<section id="s11">
+  <h2><span class="num">11</span>关键技术取舍</h2>
+  <p class="sub">每条决策都写清代价，方便日后复盘</p>
+
+  <table>
+    <thead><tr><th>决策</th><th>选择</th><th>被否方案</th><th>理由与代价</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>应用端技术栈</td>
+        <td>uni-app x 蒸汽模式（既定）</td>
+        <td>uni-app（VDOM）、原生双端、Flutter</td>
+        <td>原生渲染管线性能与启动速度优于 webview 方案；<b>代价</b>：生态窄、三方库需适配、CSS 为子集</td>
+      </tr>
+      <tr>
+        <td>渲染目标</td>
+        <td><code>bytecode</code>（现状）</td>
+        <td><code>nativecode</code></td>
+        <td>字节码编译速度显著更快、性能损失极小；<b>代价</b>：极限性能场景少一档可选</td>
+      </tr>
+      <tr>
+        <td>小程序支持方式</td>
+        <td>同仓多端编译，能力下限对齐小程序</td>
+        <td>小程序单独一套代码</td>
+        <td>符合「一套代码」目标；<b>代价</b>：不能用拍平、list-view 等 App 专属优化，UI 需按最低基线设计</td>
+      </tr>
+      <tr>
+        <td>Web 端形态</td>
+        <td>独立 Vue 3 仓库（既定）</td>
+        <td>uni-app x 同仓出 Web</td>
+        <td>Web 可用完整 DOM 生态与 SSR；<b>代价</b>：页面写两遍，必须靠契约与领域层同步</td>
+      </tr>
+      <tr>
+        <td>Web Vapor 启用方式</td>
+        <td>渐进启用（新组件 Vapor + <code>vaporInteropPlugin</code>）</td>
+        <td>全站 Vapor / 不启用</td>
+        <td>风险可控、可回退；<b>代价</b>：包体含两套运行时，需明确「哪些目录必须 Vapor」的规范</td>
+      </tr>
+      <tr>
+        <td>跨端共享粒度</td>
+        <td>契约 + 纯 TS 领域逻辑 + token；不共享 UI</td>
+        <td>共享组件库 / 共享页面</td>
+        <td>避免 uvue 与 DOM 双向不兼容的长期维护成本；<b>代价</b>：页面与样式重复投入</td>
+      </tr>
+      <tr>
+        <td>契约分发</td>
+        <td>生成 + 同步脚本（哈希校验）</td>
+        <td>私有 npm 包</td>
+        <td>应用端无 <code>package.json</code>，npm 消费能力未验证；<b>代价</b>：需自建同步脚本与 CI 校验</td>
+      </tr>
+      <tr>
+        <td>鉴权</td>
+        <td>JWT access(15m) + 不透明 refresh(轮换)</td>
+        <td>纯 session / 长期 JWT</td>
+        <td>多端 + 小程序 cookie 不稳定，令牌方案更适配；<b>代价</b>：需要黑名单与轮换逻辑</td>
+      </tr>
+      <tr>
+        <td>接口风格</td>
+        <td>REST + 统一响应包</td>
+        <td>GraphQL / tRPC</td>
+        <td>多端与小程序对 HTTP 支持最稳，网关友好；<b>代价</b>：聚合场景需 BFF 或多次请求</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============ 12 ============ -->
+<section id="s12">
+  <h2><span class="num">12</span>风险登记</h2>
+  <p class="sub">按「影响 × 可能性」排序</p>
+
+  <table>
+    <thead><tr><th>#</th><th>风险</th><th>影响</th><th>可能性</th><th>缓解</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>R1</td>
+        <td>工程无 <code>package.json</code>，无法安装依赖、无法跑 lint/单测，CI 只能依赖 HBuilderX</td>
+        <td>高</td><td>确定</td>
+        <td>验证 uni-app x 对 npm 依赖与 node_modules 的支持；短期用「HBuilderX 本地构建 + 轻量脚本校验」，长期评估补 CLI 工程</td>
+      </tr>
+      <tr>
+        <td>R2</td>
+        <td>HBuilderX 无 Linux 版，CI 若用 Linux runner 则无法构建 App</td>
+        <td>高</td><td>较高</td>
+        <td>先在 Windows/macOS 发布机或自托管 runner 上验证 HBuilderX CLI 打包链路，再决定 CI 拓扑</td>
+      </tr>
+      <tr>
+        <td>R3</td>
+        <td>小程序无蒸汽模式，App 上有效的组件/CSS 在小程序表现不一致</td>
+        <td>中高</td><td>确定</td>
+        <td>UI 按小程序基线设计；每个组件双端冒烟；<code>#ifdef</code> 只做能力补偿不做视觉定制</td>
+      </tr>
+      <tr>
+        <td>R4</td>
+        <td>蒸汽模式生态窄：所选 UI 库/插件不支持（选项式或依赖 VNode）</td>
+        <td>中高</td><td>较高</td>
+        <td>建立依赖准入清单；优先官方 <code>uni-ui x</code> 与自研组件；引入前做最小验证页</td>
+      </tr>
+      <tr>
+        <td>R5</td>
+        <td>Web 仓不可读，契约/鉴权/部署方案与实际实现偏离</td>
+        <td>中</td><td>确定</td>
+        <td>获得权限后按 §13 逐条核对并修订本文；在此之前 Web 相关设计只作为建议</td>
+      </tr>
+      <tr>
+        <td>R6</td>
+        <td>服务端技术栈未定，接口与数据模型草案可能与实现不一致</td>
+        <td>中</td><td>较高</td>
+        <td>先冻结「统一响应包 + 错误码 + OpenAPI 流程」，栈选型不影响这三项</td>
+      </tr>
+      <tr>
+        <td>R7</td>
+        <td>小程序发布受审核周期约束，紧急修复无法用 wgt</td>
+        <td>中</td><td>中</td>
+        <td>服务端可开关降级（feature flag）替代前端热修；关键逻辑放服务端</td>
+      </tr>
+      <tr>
+        <td>R8</td>
+        <td>令牌在 App/小程序本地存储可被逆向读取</td>
+        <td>中</td><td>中</td>
+        <td>短有效期 + 设备绑定 + 轮换 + 异常登录风控；敏感操作二次验证</td>
+      </tr>
+      <tr>
+        <td>R9</td>
+        <td>manifest 中 AppID/图标/版本号仍是占位值，误发布导致包不可用</td>
+        <td>中</td><td>中</td>
+        <td>把 §10.6 清单纳入发布前检查；版本号改整数并纳入 CI 校验</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============ 13 ============ -->
+<section id="s13">
+  <h2><span class="num">13</span>待验证清单</h2>
+  <p class="sub">每条都给出「怎么验」，避免停留在讨论层</p>
+
+  <table>
+    <thead><tr><th>#</th><th>待验证项</th><th>怎么验</th><th>影响</th></tr></thead>
+    <tbody>
+      <tr><td>V1</td><td>uni-app x 工程能否消费 npm 依赖 / <code>node_modules</code> / <code>package.json</code></td><td>建临时工程装 1 个纯 JS 包并在 App + 小程序编译验证</td><td>决定 §6 契约分发用「复制」还是「包」</td></tr>
+      <tr><td>V2</td><td>HBuilderX CLI 在目标发布机（Windows/macOS）能否完成蒸汽模式云打包</td><td>用当前仓库跑一次 CLI 打包，记录版本与参数</td><td>决定 CI 拓扑（R2）</td></tr>
+      <tr><td>V3</td><td><code>platformConfig.json</code> 的 <code>targets</code> 是否限制整体编译目标</td><td>按 ls-plugin 文档核对语义；尝试运行到非 Android 目标</td><td>决定首发平台范围</td></tr>
+      <tr><td>V4</td><td><code>manifest.json</code> 的 <code>versionCode</code> 是否必须为整数</td><td>按官方 manifest 文档核对，改整数后跑一次打包</td><td>发布阻塞项（R9）</td></tr>
+      <tr><td>V5</td><td>uni-app x 是否提供平台安全存储 API（Keychain/Keystore）</td><td>查平台 API 文档并在真机验证读写</td><td>决定 refresh token 存放策略（§9.3）</td></tr>
+      <tr><td>V6</td><td>Web 端 Vue 版本、是否启用 Vapor、UI 库与 SSR 情况</td><td>获得仓库读取权限后逐项核对</td><td>决定 §5 全部结论</td></tr>
+      <tr><td>V7</td><td>本仓是否兼任 Web(H5) 输出（<code>index.html</code> 是否会被使用）</td><td>与产品确认对外站点归属</td><td>避免两套 Web 产物并存</td></tr>
+      <tr><td>V8</td><td>蒸汽模式最低系统版本要求（Android 6+）是否可接受</td><td>对照产品目标机型分布</td><td>影响可发布用户范围</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============ 14 ============ -->
+<section id="s14">
+  <h2><span class="num">14</span>下一步</h2>
+  <p class="sub">按阶段推进，不排时间</p>
+  <ol>
+    <li><b>阶段 0 · 决策收敛</b>：确认服务端技术栈与数据库、Web 端范围与 SSR、首发平台；关闭 §13 的 V3/V4/V6/V7。</li>
+    <li><b>阶段 1 · 工程骨架</b>：应用端落地 §4.1 目录、请求封装、错误码、鉴权组合式函数、分包配置；补齐 manifest 占位项。</li>
+    <li><b>阶段 2 · 契约闭环</b>：服务端产出 <code>openapi.yaml</code>，生成器 + 同步脚本 + 两端 CI 哈希校验跑通（先只覆盖 auth 与 me 两个端点）。</li>
+    <li><b>阶段 3 · 鉴权打通</b>：验证码登录 → 双令牌 → 刷新轮换 → 登出，三端各跑一遍，含异常路径。</li>
+    <li><b>阶段 4 · 业务首个纵向切片</b>：一个真实业务能力从页面 → 接口 → 数据表完整贯通，用来校准分层与目录规范。</li>
+    <li><b>阶段 5 · 发布链路</b>：App 云打包 + wgt 通道、小程序上传、Web 静态托管三条流水线各跑通一次，并执行 §10.6 清单。</li>
+  </ol>
+</section>
+
+<!-- ============ 15 ============ -->
+<section id="s15">
+  <h2><span class="num">15</span>附录</h2>
+  <p class="sub">证据索引与资料来源</p>
+
+  <h3>15.1 仓库证据索引</h3>
+  <table>
+    <thead><tr><th>结论</th><th>证据位置（an.qingli.app @ 5117903）</th></tr></thead>
+    <tbody>
+      <tr><td>蒸汽模式已开启、字节码目标、TS 脚本、样式隔离 2.0</td><td><code>manifest.json</code> L7–L12</td></tr>
+      <tr><td>小程序平台节点齐全、<code>mp-weixin.appid</code> 为空</td><td><code>manifest.json</code> L16–L31</td></tr>
+      <tr><td>版本号为占位值（versionCode 为字符串）</td><td><code>manifest.json</code> L5–L6</td></tr>
+      <tr><td>仅一个页面、标题为模板值</td><td><code>pages.json</code> L2–L9、L10–L15</td></tr>
+      <tr><td>编译目标声明仅 APP-ANDROID</td><td><code>platformConfig.json</code> L3–L7</td></tr>
+      <tr><td>已使用条件编译区分平台</td><td><code>App.uvue</code> L2–L4、L18–L39</td></tr>
+      <tr><td>应用入口为 createSSRApp</td><td><code>main.ts</code> L1–L9</td></tr>
+      <tr><td>页面为模板内容</td><td><code>pages/index/index.uvue</code> L1–L21</td></tr>
+      <tr><td>无 npm 依赖清单 / 构建脚本</td><td>仓库根目录不存在 <code>package.json</code>、<code>vite.config.*</code></td></tr>
+      <tr><td>HBuilderX 工程（产物与 IDE 配置不入库）</td><td><code>.gitignore</code> L1–L4</td></tr>
+    </tbody>
+  </table>
+
+  <h3>15.2 资料来源（外部）</h3>
+  <ul>
+    <li>DCloud · 蒸汽模式：<a href="https://doc.dcloud.net.cn/uni-app-x/app-vapor.html">app-vapor.html</a>（平台支持矩阵、字节码、小程序无蒸汽模式）</li>
+    <li>DCloud · uvue 概述与蒸汽模式兼容性：<a href="https://doc.dcloud.net.cn/uni-app-x/vue/index.html">vue/index.html</a>（组合式限制、脚本 lang、限制清单）</li>
+    <li>DCloud · manifest 配置：<a href="https://doc.dcloud.net.cn/uni-app-x/collocation/manifest.html">collocation/manifest.html</a>（<code>vapor</code>、<code>styleIsolationVersion</code>、<code>vapor-render-target</code>、versionCode 取值）</li>
+    <li>DCloud · 编译器：<a href="https://doc.dcloud.net.cn/uni-app-x/compiler/">compiler</a>（Vite 扩展、动态导入限制、静态资源规则）</li>
+    <li>DCloud · uni-app x 与 uni-app 差异：<a href="https://doc.dcloud.net.cn/uni-app-x/uniappvsuniappx.html">uniappvsuniappx.html</a>（wgt zstd + sha256、样式隔离）</li>
+    <li>DCloud · 工程化：<a href="https://doc.dcloud.net.cn/uni-app-x/worktile/">worktile</a>（不支持 CLI 建项、可用 HBuilderX cli 打包）</li>
+    <li>DCloud · HBuilder V CLI 发行：<a href="https://doc.dcloud.net.cn/hbuilderv/publish/index.html">publish/index</a>、<a href="https://doc.dcloud.net.cn/hbuilderv/cli/pack.html">cli/pack</a>（5.36 起支持、蒸汽模式参数需 5.41+）</li>
+    <li>Vue · Vapor 与互操作：<a href="https://vuejsx.dev/introduction/interop">vuejsx.dev/introduction/interop</a>（<code>vaporInteropPlugin</code> 混用）</li>
+  </ul>
+
+  <footer>
+    <p>本文为初稿，所有 <span class="badge b-assume">假设</span> 与 <span class="badge b-todo">待验证</span> 项在关闭前不得作为实现依据。配图由 Archify 生成并通过自动化校验（validate / deliver / check / browser-check）；未做人工视觉评审之外的主观美化调整。</p>
+  </footer>
+</section>
+
+</main>
+</div>
+</body>
+</html>
