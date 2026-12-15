@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>清砾双端架构设计 v0.2</title>
+<title>清砾双端架构设计 v0.3</title>
 <style>
   :root{
     --bg:#f7f8fa; --panel:#ffffff; --ink:#151a21; --ink-2:#3d4652; --ink-3:#6a7482;
@@ -99,7 +99,7 @@
 <div class="wrap">
 <nav>
   <div class="brand">Qingli · 架构</div>
-  <p class="ver">双端架构设计 v0.2</p>
+  <p class="ver">双端架构设计 v0.3</p>
   <div class="date">2026-12-15 · 基线 an.qingli.app@5117903</div>
   <ol>
     <li><a href="#s0">0 · 摘要与修订记录</a></li>
@@ -133,10 +133,11 @@
 
 <main>
 <header class="doc">
-  <h1>清砾双端架构设计 v0.2</h1>
-  <p class="lead">应用端 an.qingli.app（uni-app x 蒸汽模式，App + 小程序）、Web 端 an.qingli.web（Vue 3 蒸汽模式，空仓库待初始化）与服务端（<b>Node.js / NestJS + MySQL</b>）的模块边界、契约层、数据模型、鉴权、部署与 CI 方案。</p>
+  <h1>清砾双端架构设计 v0.3</h1>
+  <p class="lead">应用端 an.qingli.app（uni-app x 蒸汽模式，App + 小程序）、Web 端 an.qingli.web（Vue 3 蒸汽模式，<b>首版定为纯 SPA</b>）与服务端（<b>Node.js / NestJS + MySQL</b>）的模块边界、契约层、数据模型、鉴权、部署与 CI 方案。</p>
   <div class="metabar">
-    <span><b>版本</b> v0.2（服务端选型后修订）</span>
+    <span><b>版本</b> v0.3（Web 渲染形态决策后修订）</span>
+    <span><b>Web 形态</b> 纯 SPA（已决策）</span>
     <span><b>基线</b> an.qingli.app @ 51179038dccd29233ac73879b3aafc2660cecafa</span>
     <span><b>服务端</b> NestJS + MySQL 8（已定）</span>
     <span><b>配套图</b> <a href="qingli-architecture.html">qingli-architecture.html</a></span>
@@ -146,9 +147,9 @@
 <!-- ============ 0 ============ -->
 <section id="s0">
   <h2><span class="num">0</span>摘要与修订记录</h2>
-  <p class="sub">v0.1 → v0.2 的变化，以及仍然悬而未决的事</p>
+  <p class="sub">版本演进，以及仍未决的事</p>
 
-  <h3>0.1 本版变更</h3>
+  <h3>0.1 版本演进（v0.1 → v0.2）</h3>
   <table>
     <thead><tr><th>项</th><th>v0.1</th><th>v0.2</th></tr></thead>
     <tbody>
@@ -162,19 +163,31 @@
     </tbody>
   </table>
 
-  <h3>0.2 结论摘要</h3>
+  <h3>0.2 v0.3 变更（Web 渲染形态决策）</h3>
+  <table>
+    <thead><tr><th>项</th><th>v0.2</th><th>v0.3</th></tr></thead>
+    <tbody>
+      <tr><td>Web 渲染形态</td><td>待确认（两条路线并列，SSR 未定）</td><td><b>已决策：独立 Vue 3 仓库 + 纯 SPA</b>，上线后再评估 SSR（§5.1）</td></tr>
+      <tr><td>Web 鉴权</td><td>「若 SSR 则改 HttpOnly Cookie」</td><td><b>维持 Bearer token</b>，不引入 Cookie 会话与 CSRF 双提交（§11.4）</td></tr>
+      <tr><td>SEO 记账</td><td>作为待确认项</td><td><b>记为已知短板</b>：明确写出短期代价、SSR 触发条件与改造成本，不表述为「SEO 已满足」（§5.2–§5.4）</td></tr>
+      <tr><td>待确认项</td><td>Web SEO/SSR、首发平台</td><td>仅剩<b>首发平台</b>（Web UI 库与 Vapor 粒度仍待定，属实现选型）</td></tr>
+    </tbody>
+  </table>
+
+  <h3>0.3 结论摘要</h3>
   <div class="kpi">
     <div><span>方向一致性</span><b>一致</b></div>
     <div><span>两端可复用能力</span><b>≈ 0</b></div>
-    <div><span>Web 端</span><b>空仓库待建</b></div>
-    <div><span>仍需拍板</span><b>2 项</b></div>
+    <div><span>Web 端</span><b>空仓库 · 纯 SPA</b></div>
+    <div><span>仍需拍板</span><b>1 项</b></div>
   </div>
   <ul>
     <li><b>应用端</b>：<code>manifest.json</code> 已开启 <code>vapor</code>、<code>bytecode</code>、默认 <code>ts</code>，与既定方向一致；但全仓仍是官方模板（单次提交、一个 Hello 页、无 <code>package.json</code>），工程化能力为零。</li>
     <li><b>小程序没有蒸汽模式</b>（官方文档明示）：一套代码可行，但共享代码必须以小程序能力为下限，否则持续返工。</li>
-    <li><b>Web 端为空仓库</b>：不是权限问题，而是尚未初始化。它当前<b>不是契约的消费方</b>，所以契约的第一次落地应先在「服务端 + 应用端」之间闭环，Web 脚手架建好后再接入。</li>
+    <li><b>Web 端为空仓库</b>：不是权限问题，而是尚未初始化，且<b>渲染形态已决策为纯 SPA</b>（§5.1）。它当前还不是契约的消费方，所以契约的第一次落地应先在「服务端 + 应用端」之间闭环，Web 脚手架建好后再接入。</li>
     <li><b>服务端</b>：NestJS 单体（模块化）+ MySQL 8，ORM 用 TypeORM 0.3；<code>openapi.json</code> 由 Swagger 生成，作为两端契约的唯一真源。</li>
-    <li><b>仍待你决定</b>：① Web 端是否要做 SEO/SSR（决定鉴权是否改 Cookie、也决定 Web 脚手架形态）；② 首发平台是否只有 Android。本文对这两项只给条件化建议，不预设结论。</li>
+    <li><b>已决策</b>：Web 端首版为纯 Vue 3 SPA，上线后再评估 SSR；鉴权维持 Bearer token。其短期代价（SEO 弱、首屏依赖客户端）与后续迁移条件、改造成本已逐项记账（§5.2–§5.4），<b>不视为 SEO 已解决</b>。</li>
+    <li><b>仍待你决定</b>：首发平台是否只有 Android。本文只记录「当前仅启用 APP-ANDROID」这一事实，不预设首发范围。</li>
   </ul>
 
   <div class="callout warn">
@@ -264,7 +277,7 @@
     <tbody>
       <tr><td>Android</td><td>支持</td><td>HBuilderX 5.21+</td><td>当前唯一启用目标（<code>APP-ANDROID</code>）</td></tr>
       <tr><td>iOS / 鸿蒙</td><td>支持</td><td>5.11+ / 5.0+</td><td>同一份 uvue 代码即可，但需先决定是否纳入首发</td></tr>
-      <tr><td>Web（uni-app x 编译）</td><td>支持（Vue Vapor 渲染）</td><td>5.41+</td><td>与「独立 Web 仓」是两条路，二选一（§5.1）</td></tr>
+      <tr><td>Web（uni-app x 编译）</td><td>支持（Vue Vapor 渲染）</td><td>5.41+</td><td>已否，Web 走独立 Vue 3 仓库（§5.1）</td></tr>
       <tr><td>小程序（微信/支付宝/百度/抖音）</td><td><b>不支持</b></td><td>—</td><td>能力下限所在；按 JS 运行时编译</td></tr>
     </tbody>
   </table>
@@ -289,7 +302,7 @@
   <ul>
     <li><span class="badge b-fact">已核对</span> Vue 3.6 已发布，Vapor 为<b>按组件 opt-in</b> 的编译策略，仅支持组合式，支持 API 子集，不支持选项式。</li>
     <li><span class="badge b-fact">已核对</span> Vapor 与 VDOM 组件可共存，跨渲染模式嵌套需安装 <code>vaporInteropPlugin</code>；因此「老组件/三方库走 VDOM、新页面走 Vapor」是可行渐进路径。</li>
-    <li><span class="badge b-todo">待验证</span> an.qingli.web 为空仓库，Vue 版本、Vapor 启用粒度、UI 库、是否 SSR 全部未定（§5）。</li>
+    <li><span class="badge b-fact">已核对</span> an.qingli.web 为空仓库；<b>渲染形态已决策为纯 SPA</b>（§5.1），Vue 版本、Vapor 启用粒度与 UI 库仍属实现选型待定（§5.7、V5）。</li>
   </ul>
 </section>
 
@@ -299,7 +312,7 @@
   <p class="sub">一张图 + 请求路径</p>
 
   <figure>
-    <iframe src="qingli-architecture.html" title="清砾双端整体架构图 v0.2" loading="lazy"></iframe>
+    <iframe src="qingli-architecture.html" title="清砾双端整体架构图 v0.3" loading="lazy"></iframe>
     <figcaption>交互式架构图（可缩放/切主题/导出）。单独打开：<a href="qingli-architecture.html">qingli-architecture.html</a>。橙色虚线为构建期依赖，绿/红实线为运行期请求。</figcaption>
   </figure>
 
@@ -390,22 +403,66 @@
     <p><span class="badge b-fact">已核对</span> an.qingli.web 当前是<b>空仓库</b>，没有代码可评审。<b>不存在「读取权限」问题</b>——v0.1 的表述已更正。因此本节给的是「脚手架要建成什么样」而不是「现状如何」。</p>
   </div>
 
-  <h3>5.1 先决定一件事：Web 由谁产出</h3>
+  <h3>5.1 已决策：独立 Vue 3 仓库 + 纯 SPA</h3>
+  <div class="callout">
+    <p><b>决策 D1（已定）</b>：Web 端首版采用<b>纯客户端 SPA</b>（独立 Vue 3 仓库，路线 A），<b>上线后再评估 SSR</b>；鉴权维持 Bearer token 方案。</p>
+  </div>
   <table>
-    <thead><tr><th>路线</th><th>做法</th><th>优点</th><th>代价</th><th>何时选</th></tr></thead>
+    <thead><tr><th>维度</th><th>决策</th><th>依据</th></tr></thead>
     <tbody>
-      <tr><td>A. 独立 Vue 3 仓库（当前方向）</td><td>Vite + Vue 3 + TS 自建</td><td>可用完整 DOM 生态、SSR/SEO、富交互库；不受 uvue CSS 子集约束</td><td>页面写两遍，靠契约与领域层同步</td><td>Web 是正式对外站点</td></tr>
-      <tr><td>B. uni-app x 同仓出 Web</td><td>HBuilderX 5.41+ 发行 Web（Vue Vapor 渲染）</td><td>一套代码全平台</td><td>受 uvue 组件与 CSS 子集限制</td><td>Web 只是「能用就行」</td></tr>
+      <tr><td>产出方式</td><td>独立 Vue 3 仓库（路线 A）</td><td>可用完整 DOM 生态；不受 uvue 组件与 CSS 子集约束；Web 是正式对外站点</td></tr>
+      <tr><td>渲染形态</td><td><b>纯 SPA</b>（客户端渲染）</td><td>先把「能用」跑通：部署只需静态托管，没有 Node 运行时、缓存回源与同构兼容的额外负担</td></tr>
+      <tr><td>鉴权</td><td><b>Bearer token</b></td><td>SPA 下无同构渲染需求，不需要为 Cookie 会话与 CSRF 双提交改造服务端（§11.4）</td></tr>
+      <tr><td>SSR</td><td>不在首版范围，上线后评估</td><td>触发条件与改造面见 5.3 / 5.4</td></tr>
     </tbody>
   </table>
-  <p>本文按 A 设计。<b>若后续改用 B，§5、§6、§13.4 需重写</b>，其余章节（服务端、数据模型、鉴权）不受影响。</p>
+  <p>被否方案：<b>B. uni-app x 同仓出 Web</b>（HBuilderX 5.41+ 发行，Vue Vapor 渲染）——一套代码全平台的收益不足以抵消 uvue 组件与 CSS 子集对 Web 的限制。若日后改用 B，§5、§6、§13.5 需重写，服务端章节不受影响。</p>
 
-  <h3>5.2 脚手架清单（A 路线）</h3>
+  <div class="callout risk">
+    <p><b>这不是「SEO 已满足」</b>：纯 SPA 的首屏由客户端渲染，爬虫对 JS 渲染内容的抓取与索引不稳定，动态 meta / 分享卡片尤其不可靠。<b>本版把 SEO 记为已知短板并明确记账</b>，不表述为已解决项；后续是否用预渲染或 SSR 兜底，按 5.3 的触发条件决定。</p>
+  </div>
+
+  <h3>5.2 短期代价（明确记账）</h3>
+  <table>
+    <thead><tr><th>代价</th><th>具体表现</th><th>当前可做的缓解</th></tr></thead>
+    <tbody>
+      <tr><td><b>SEO 弱</b></td><td>搜索引擎对客户端渲染内容的收录不稳定；无 per-route 的 <code>&lt;title&gt;</code>/description/og 标签</td><td>关键落地页用<b>预渲染</b>产出静态 HTML（成本远低于全站 SSR）；<code>robots.txt</code> 与 <code>sitemap.xml</code> 手工维护</td></tr>
+      <tr><td><b>首屏依赖客户端</b></td><td>需下载 JS → 执行 → 再请求接口，弱网与低端机上 LCP / INP 明显劣于直出</td><td>路由级分包、骨架屏、首屏接口合并、CDN 就近与强缓存</td></tr>
+      <tr><td>分享与抓取</td><td>社交平台/IM 抓不到动态标题与摘要，链接预览退化为站点默认值</td><td>为落地页提供静态 meta；必要时由服务端按路由返回轻量 meta</td></tr>
+      <tr><td>观测盲区</td><td>「爬虫视角」与「用户视角」不一致，问题不易暴露</td><td>接入真实用户监控（RUM）与 Search Console，按索引覆盖率巡检</td></tr>
+    </tbody>
+  </table>
+
+  <h3>5.3 迁移到 SSR 的触发条件</h3>
+  <p>以下任一成立，即启动 SSR / 预渲染方案评估（不是「有空再做」的优化项）：</p>
+  <ol>
+    <li><b>增长要求自然搜索为获客渠道</b>，且落地页（首页、内容页、活动页）需要被稳定收录。</li>
+    <li><b>分享卡片成为产品需求</b>：需要按页面动态生成标题、摘要与 <code>og:image</code>。</li>
+    <li><b>RUM 显示首屏指标持续不达标</b>（如 LCP 长期偏高）并已影响转化或跳出率。</li>
+    <li><b>出现「必须服务端直出」的能力诉求</b>：首屏数据直出、按路由生成 meta、内容需在上述加载前可读。</li>
+    <li><b>需对接对 JS 渲染不友好的第三方</b>：部分搜索引擎、广告审核、内容聚合或合规抓取。</li>
+  </ol>
+
+  <h3>5.4 迁移到 SSR 的改造成本（改造面）</h3>
+  <table>
+    <thead><tr><th>改造项</th><th>具体内容</th><th>影响范围</th><th>相对成本</th></tr></thead>
+    <tbody>
+      <tr><td>框架与路由</td><td>引入 Nuxt 或自建 Vite SSR 服务；路由与数据获取改写（<code>useAsyncData</code> 一类），处理 hydration 不一致</td><td>Web 全部页面</td><td>大</td></tr>
+      <tr><td>组件 SSR 安全</td><td>去除对 <code>window</code>/<code>document</code> 的直接访问；三方库改 client-only 包裹或替换</td><td>Web 全部组件与三方依赖</td><td>中</td></tr>
+      <tr><td>鉴权</td><td>Bearer-in-memory → HttpOnly Cookie + CSRF 防护；服务端补跨站 Cookie、SameSite 与刷新链路</td><td>服务端 <code>auth</code> 模块 + Web 拦截器</td><td>中</td></tr>
+      <tr><td>部署形态</td><td>静态托管 → Node 运行时或边缘渲染：健康检查、缓存与回源策略、多副本</td><td>Web 部署流水线</td><td>中</td></tr>
+      <tr><td>契约与领域层</td><td><b>无需重做</b>：REST + 生成类型 + 纯 TS 领域逻辑可原样复用</td><td>无</td><td>小</td></tr>
+      <tr><td>应用端</td><td><b>不受影响</b></td><td>无</td><td>无</td></tr>
+    </tbody>
+  </table>
+  <p>结论：迁移成本主要落在 <b>Web 全部页面 + 服务端鉴权 + 部署形态</b>三处，契约层与应用端不必重做——这正是坚持「契约生成 + 纯 TS 领域层」分离的收益。若只需要解决收录问题，<b>预渲染关键落地页</b>是成本最低的中间方案，可先于 SSR 采用。</p>
+
+  <h3>5.5 脚手架清单（SPA）</h3>
   <pre><code>an.qingli.web/
 ├─ src/
 │  ├─ main.ts              # 入口；若启用 Vapor，按选定方式挂载（必要时 vaporInteropPlugin）
 │  ├─ App.vue
-│  ├─ router/              # 路由 + 登录态守卫（首屏前完成静默刷新，避免闪烁）
+│  ├─ router/              # history 模式 + 登录态守卫（首屏前完成静默刷新，避免闪烁）
 │  ├─ stores/              # 状态（Pinia 为建议值，待确认）
 │  ├─ views/  components/
 │  ├─ composables/
@@ -415,25 +472,28 @@
 │  └─ styles/tokens.css
 ├─ index.html  vite.config.ts  tsconfig.json
 ├─ .eslintrc / .prettierrc / .editorconfig
+├─ scripts/prerender.ts    # 【可选】关键落地页预渲染，缓解 SEO 弱（见 5.2）
 └─ package.json（含 lint / typecheck / test / build 脚本）</code></pre>
 
-  <h3>5.3 脚手架验收标准</h3>
+  <h3>5.6 脚手架验收标准</h3>
   <ul>
     <li>☐ <code>npm ci &amp;&amp; npm run build</code> 在干净环境可通过，产物可静态托管</li>
+    <li>☐ history 路由的 fallback 已配置（静态托管或 Nginx <code>try_files</code>），直接访问子路由不 404</li>
     <li>☐ 路由守卫能在首屏渲染前完成「无感刷新」，未登录跳转正确</li>
-    <li>☐ <code>api/</code> 已按 §10 统一响应包与业务码实现拦截器（401 自动刷新一次后重放请求）</li>
+    <li>☐ <code>api/</code> 已按 §10 统一响应包与业务码实现拦截器（401 自动刷新一次后重放原请求，并发 401 只刷新一次）</li>
     <li>☐ <code>contract/</code> 接入同步脚本，哈希不一致时构建失败</li>
     <li>☐ ESLint + Prettier + TS 严格模式；<code>npm run lint</code> 零告警</li>
     <li>☐ 至少 1 条端到端冒烟（登录 → 读取 /me）</li>
+    <li>☐ 【若采用预渲染】关键落地页产出静态 HTML，且与 SPA 路由不冲突</li>
   </ul>
 
-  <h3>5.4 Vapor 启用策略（建议，待确认）</h3>
+  <h3>5.7 Vapor 启用策略（实现选型，待确认）</h3>
   <ol>
-    <li><b>默认不全局强制</b>：先用普通 VDOM 把骨架跑通，再按目录逐步切 Vapor。</li>
+    <li><b>默认不全局强制</b>：先用普通 VDOM 把 SPA 骨架跑通，再按目录逐步切 Vapor。</li>
     <li><b>渐进启用</b>：新页面/新组件用 Vapor，既有组件与三方 UI 库保持 VDOM，用 <code>vaporInteropPlugin</code> 互操作。</li>
     <li><b>红线</b>：Vapor 组件内不得出现选项式 API、<code>render()</code>、<code>h()</code>、<code>v-memo</code>（与 §2.2 同一套约束）。</li>
   </ol>
-  <p><b>不替你决定</b>的两项，见 §17 的 V5/V6：<b>是否做 SEO/SSR</b>（决定是否引入 SSR 框架、鉴权是否改 HttpOnly Cookie）、<b>UI 组件库选型</b>（若引入重度依赖 VDOM 的库，Vapor 只能局部启用）。</p>
+  <p>仍待定的实现选型见 §17 的 V5（<b>UI 组件库与 Vapor 启用粒度</b>）：若引入重度依赖 VDOM 的库，Vapor 只能局部启用，这是实现取舍，不影响 D1 已定的 SPA 形态。<b>首发平台</b>（V6）属应用端决策，与本节的 Web 形态无关，仍待确认。</p>
 </section>
 
 <!-- ============ 6 ============ -->
@@ -900,7 +960,7 @@ new DataSource({
     <tbody>
       <tr><td>App（Android/iOS/鸿蒙）</td><td>内存优先，冷启动用安全存储恢复</td><td>平台安全存储</td><td><span class="badge b-todo">待验证</span> uni-app x 的安全存储 API；确认前按「加密后写本地存储」降级</td></tr>
       <tr><td>小程序</td><td>内存</td><td><code>uni.setStorageSync</code>（平台沙箱）</td><td>不抗逆向：短有效期 + 设备绑定 + 重放检测兜底</td></tr>
-      <tr><td>Web</td><td>内存（刷新页面后靠 refresh 换）</td><td><b>HttpOnly + Secure + SameSite=Lax Cookie</b></td><td>避免 XSS 读取；若前后端跨站则 <code>SameSite=None</code> + CSRF Token。<b>是否采用 Cookie 取决于 SSR 决策</b></td></tr>
+      <tr><td>Web（纯 SPA）</td><td>内存；刷新页面后靠 refresh 换新</td><td>推荐 <b>HttpOnly + Secure + SameSite=Lax Cookie</b>；若选本地存储则须接受 XSS 可读取的风险</td><td><b>已决策：维持 Bearer token</b>——业务接口一律用 <code>Authorization</code> 头，不引入 Cookie 会话，因此<b>不需要 CSRF 双提交</b>；refresh 的存放位置属实现细节，不改变契约（§5.1）</td></tr>
     </tbody>
   </table>
 
@@ -1045,7 +1105,7 @@ jobs:
 3. 不一致 → 退出码 1 并打印差异摘要（不自动改写，避免静默漂移）</code></pre>
 
   <h3>13.5 Web 端 CI</h3>
-  <p>标准 Node 流水线即可：<code>npm ci</code> → <code>lint</code> → <code>typecheck</code> → <code>build</code> → 产物上传。部署目标（静态托管/CDN/SSR 运行时）<b>取决于 §17 V5 的 SEO/SSR 决策</b>，本文不预设。</p>
+  <p>标准 Node 流水线即可：<code>npm ci</code> → <code>lint</code> → <code>typecheck</code> → <code>build</code>（可选 <code>prerender</code>）→ 产物上传。因已决策为<b>纯 SPA</b>，部署目标是<b>静态托管 / CDN</b>，不需要 Node 运行时；若未来按 §5.3 转 SSR，流水线需增加运行时镜像、缓存与回源配置。</p>
 </section>
 
 <!-- ============ 14 ============ -->
@@ -1104,7 +1164,8 @@ jobs:
       <tr><td>应用端技术栈</td><td>uni-app x 蒸汽模式（既定）</td><td>uni-app VDOM、原生双端、Flutter</td><td>原生渲染性能与启动速度更好；<b>代价</b>：生态窄、CSS 为子集</td></tr>
       <tr><td>渲染目标</td><td><code>bytecode</code></td><td><code>nativecode</code></td><td>编译速度大幅改善、性能损失极小</td></tr>
       <tr><td>小程序支持</td><td>同仓多端，能力下限对齐小程序</td><td>小程序另立一套代码</td><td>符合「一套代码」；<b>代价</b>：放弃 App 专属优化</td></tr>
-      <tr><td>Web 端形态</td><td>独立 Vue 3 仓库（当前方向，空仓库待建）</td><td>uni-app x 同仓出 Web</td><td>Web 可用完整 DOM 生态与 SSR；<b>代价</b>：页面写两遍</td></tr>
+      <tr><td>Web 产出方式</td><td>独立 Vue 3 仓库（空仓库待建）</td><td>uni-app x 同仓出 Web</td><td>可用完整 DOM 生态；<b>代价</b>：页面写两遍，靠契约与领域层同步</td></tr>
+      <tr><td>Web 渲染形态</td><td><b>纯 SPA 先行，上线后评估 SSR</b></td><td>首版直接上 SSR</td><td>部署与鉴权最简单、先把可用性跑通；<b>代价</b>：SEO 弱、首屏依赖客户端；迁移 SSR 需改 Web 全部页面 + 服务端鉴权 + 部署形态（§5.2–§5.4）</td></tr>
       <tr><td>服务端形态</td><td>NestJS 单体 + 模块化</td><td>微服务、Serverless 函数</td><td>当前规模运维成本最低、模块边界清晰；<b>代价</b>：未来拆分需重构边界（已用「模块间只走 Service」预留）</td></tr>
       <tr><td>数据库</td><td>MySQL 8（单实例起步，预留主从）</td><td>PostgreSQL、MongoDB</td><td>团队与运维熟悉度、生态成熟；<b>代价</b>：JSON/窗口函数能力弱于 PG，故用生成列与索引纪律弥补</td></tr>
       <tr><td>ORM</td><td>TypeORM 0.3 + 迁移</td><td>Prisma、Drizzle、裸 SQL</td><td>与 Nest 风格一致、SQL 可评审；<b>代价</b>：类型推断较弱，复杂查询需 QueryBuilder</td></tr>
@@ -1127,7 +1188,8 @@ jobs:
     <tbody>
       <tr><td>R1</td><td>应用端无 <code>package.json</code>，lint/单测/契约校验无从落地</td><td>高</td><td>确定</td><td>先验证 npm 依赖可用性（V1），补最小脚本集；不能用时改用 HBuilderX 内置检查 + 独立脚本仓</td></tr>
       <tr><td>R2</td><td>HBuilderX 无 Linux 版，托管 runner 无法出包</td><td>高</td><td>较高</td><td>自托管 Windows/macOS runner 或发布机；CI 只做校验，出包手动触发</td></tr>
-      <tr><td>R3</td><td><b>Web 端为空仓库</b>，脚手架尚未开始，契约消费方缺位</td><td>中高</td><td>确定</td><td>契约第一阶段只闭环「服务端 ↔ 应用端」；Web 按 §5.3 验收后再接入，避免返工</td></tr>
+      <tr><td>R3</td><td><b>Web 端为空仓库</b>，脚手架尚未开始，契约消费方缺位</td><td>中高</td><td>确定</td><td>契约第一阶段只闭环「服务端 ↔ 应用端」；Web 按 §5.5 建仓、按 §5.6 验收后再接入，避免返工</td></tr>
+      <tr><td>R4</td><td><b>SPA 形态下 SEO 能力受限</b>（搜索引擎收录不稳定、动态 meta 与分享卡片不可靠）</td><td>中</td><td>确定</td><td>关键落地页预渲染 + sitemap 手工维护；把 §5.3 的触发条件纳入产品/增长评审，避免「上线后才发现要 SEO」</td></tr>
       <tr><td>R4</td><td>小程序无蒸汽模式，App 上有效的组件/CSS 在小程序表现不一致</td><td>中高</td><td>确定</td><td>按小程序基线设计 UI；组件双端冒烟</td></tr>
       <tr><td>R5</td><td>蒸汽模式生态窄，所选 UI 库/插件不兼容</td><td>中高</td><td>较高</td><td>依赖准入清单；优先官方 <code>uni-ui x</code> 与自研</td></tr>
       <tr><td>R6</td><td>迁移与实体不一致、或迁移在发布时锁表</td><td>中高</td><td>中</td><td>CI 跑迁移、迁移独立于启动、大表用 INPLACE/gh-ost、发布前快照</td></tr>
@@ -1151,13 +1213,12 @@ jobs:
       <tr><td>V2</td><td>HBuilderX CLI 在 Windows/macOS 上完成蒸汽模式云打包</td><td>用当前仓库跑一次 CLI 打包，记录版本与参数</td><td>决定 CI 拓扑（R2）</td></tr>
       <tr><td>V3</td><td><code>platformConfig.json</code> 的 <code>targets</code> 是否限制整体编译目标</td><td>按 ls-plugin 文档核对语义；尝试运行到非 Android 目标</td><td>决定首发平台范围</td></tr>
       <tr><td>V4</td><td><code>versionCode</code> 是否必须为整数</td><td>按官方 manifest 文档核对，改整数后打包验证</td><td>发布阻塞项</td></tr>
-      <tr><td>V5</td><td><b>Web 是否做 SEO/SSR</b>（不预设）</td><td>产品/运营确认是否需要被搜索引擎收录、首屏性能要求</td><td>决定 Web 脚手架是否引入 SSR、鉴权是否改 HttpOnly Cookie、部署形态</td></tr>
-      <tr><td>V6</td><td><b>Web UI 组件库与 Vapor 启用粒度</b>（不预设）</td><td>候选库做一次 Vapor 互操作验证</td><td>决定 §5.4 策略</td></tr>
-      <tr><td>V7</td><td><b>首发平台是否只有 Android</b>（不预设）</td><td>确认产品目标机型与商店范围</td><td>决定是否补 iOS/鸿蒙的证书、审核与测试资源</td></tr>
-      <tr><td>V8</td><td>uni-app x 是否提供安全存储 API</td><td>查平台 API 文档 + 真机读写验证</td><td>决定 refresh 存放策略（§11.4）</td></tr>
-      <tr><td>V9</td><td>MySQL 版本与排序规则</td><td>确认实例版本 ≥ 8.0，核实 <code>utf8mb4_0900_ai_ci</code> 可用</td><td>§8.1 的字符集约定</td></tr>
-      <tr><td>V10</td><td>Redis 是否纳入首版</td><td>若暂不引入，验证码与黑名单需回落 DB（性能与实现都需重估）</td><td>§7.1、§11.2</td></tr>
-      <tr><td>V11</td><td>服务端仓库归属与部署环境</td><td>确认新仓 vs 同仓；确认云厂商与 MySQL 托管方式</td><td>§12、§13 细节</td></tr>
+      <tr><td>V5</td><td><b>Web UI 组件库与 Vapor 启用粒度</b>（实现选型，不改变已定的 SPA 形态）</td><td>候选库做一次 Vapor 互操作验证</td><td>决定 §5.7 策略</td></tr>
+      <tr><td>V6</td><td><b>首发平台是否只有 Android</b>（仍待确认）</td><td>确认产品目标机型与商店范围</td><td>决定是否补 iOS/鸿蒙的证书、审核与测试资源</td></tr>
+      <tr><td>V7</td><td>uni-app x 是否提供安全存储 API</td><td>查平台 API 文档 + 真机读写验证</td><td>决定 refresh 存放策略（§11.4）</td></tr>
+      <tr><td>V8</td><td>MySQL 版本与排序规则</td><td>确认实例版本 ≥ 8.0，核实 <code>utf8mb4_0900_ai_ci</code> 可用</td><td>§8.1 的字符集约定</td></tr>
+      <tr><td>V9</td><td>Redis 是否纳入首版</td><td>若暂不引入，验证码与黑名单需回落 DB（性能与实现都需重估）</td><td>§7.1、§11.2</td></tr>
+      <tr><td>V10</td><td>服务端仓库归属与部署环境</td><td>确认新仓 vs 同仓；确认云厂商与 MySQL 托管方式</td><td>§12、§13 细节</td></tr>
     </tbody>
   </table>
 </section>
@@ -1167,13 +1228,14 @@ jobs:
   <h2><span class="num">18</span>下一步</h2>
   <p class="sub">按阶段推进，不排时间</p>
   <ol>
-    <li><b>阶段 0 · 决策收敛</b>：确认服务端仓库归属与部署环境；关闭 V5（Web SEO/SSR）、V7（首发平台）、V3/V4。</li>
+    <li><b>阶段 0 · 决策收敛</b>：确认服务端仓库归属与部署环境；关闭 V6（首发平台）、V3/V4。Web 渲染形态已定（纯 SPA，§5.1），无需再决策。</li>
     <li><b>阶段 1 · 服务端骨架</b>：NestJS 初始化、<code>config</code> 校验、统一响应包与业务码、健康检查、TypeORM 接入、首个迁移建出 §8.3 六张表。</li>
     <li><b>阶段 2 · 契约闭环</b>：Swagger 导出 <code>openapi.json</code> → 生成器 + 同步脚本 + 哈希校验跑通，先只覆盖 <code>/auth/*</code> 与 <code>/me</code>。</li>
     <li><b>阶段 3 · 鉴权打通</b>：验证码 → 登录 → 刷新轮换 → 重放检测 → 登出，服务端 e2e 覆盖异常分支；应用端接入。</li>
     <li><b>阶段 4 · 应用端工程化</b>：补 <code>package.json</code> 与最小脚本集（V1/V2 结论落地）、落地 §4.1 目录、请求封装与本地令牌存取。</li>
-    <li><b>阶段 5 · Web 脚手架</b>：按 §5.2 建仓并按 §5.3 验收，接入契约（此时契约消费方才完整）。</li>
+    <li><b>阶段 5 · Web 脚手架</b>：按 §5.5 建仓（纯 SPA）并按 §5.6 验收，接入契约（此时契约消费方才完整）。</li>
     <li><b>阶段 6 · 发布链路</b>：服务端镜像 + 迁移流水线、App 云打包与 wgt、小程序上传、Web 静态托管各跑通一次，执行 §14.5 清单。</li>
+    <li><b>阶段 7 · SSR 评估（仅当触发）</b>：按 §5.3 的任一触发条件启动评估；在此之前可用预渲染关键落地页缓解收录问题。</li>
   </ol>
 </section>
 
@@ -1197,6 +1259,7 @@ jobs:
       <tr><td>无 npm 依赖清单与构建脚本</td><td>根目录不存在 <code>package.json</code>、<code>vite.config.*</code></td></tr>
       <tr><td>HBuilderX 工程（产物与 IDE 配置不入库）</td><td><code>.gitignore</code> L1–L4</td></tr>
       <tr><td>an.qingli.web 为空仓库、待初始化</td><td>团队仓库知识（v0.2 更正）</td></tr>
+      <tr><td>Web 渲染形态：纯 SPA（决策 D1）</td><td>团队决策（v0.3）</td></tr>
     </tbody>
   </table>
 
@@ -1212,7 +1275,7 @@ jobs:
   </ul>
 
   <footer>
-    <p>v0.2 · 服务端选型（NestJS + MySQL）已并入；Web 端与首发平台两项决策仍保持待确认，本文不代作决定。配图由 Archify 生成并通过 validate / deliver / check / browser-check 四道门禁。</p>
+    <p>v0.3 · Web 渲染形态（纯 SPA，决策 D1）与服务端选型（NestJS + MySQL）均已并入，SEO 短板与 SSR 迁移路径已逐项记账（§5.2–§5.4），<b>不表述为 SEO 已满足</b>；首发平台仍待确认，本文不代作决定。配图由 Archify 生成并通过 validate / deliver / check / browser-check 四道门禁。</p>
   </footer>
 </section>
 

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="generator" content="archify 3.2.0">
   <meta name="archify-reader-contract" content="declared-wide-v1">
-  <title>清砾双端目标架构 v0.2</title>
+  <title>清砾双端目标架构 v0.3</title>
   <script>
     // Resolve the theme before first paint so light-preference users don't
     // see a dark flash. The toolbar script below re-applies with UI state.
@@ -5193,7 +5193,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
            data-preset-badge-blueprint="蓝图 / 修订 01"
            data-preset-badge-editorial="编辑风格 / 现场笔记">
         <div class="pulse-dot"></div>
-        <h1>清砾双端目标架构 v0.2</h1>
+        <h1>清砾双端目标架构 v0.3</h1>
       </div>
     </div>
 
@@ -5203,7 +5203,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <div class="diagram-container" data-detail-level="read"
          data-preset-badge-editorial-plate="ARCHIFY / 图版 04">
       <svg viewBox="0 0 1070 550" role="img" lang="zh-CN" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-node-ui="" data-reader-fit="intrinsic-height" data-reader-min-text="7.5" data-reader-primary-text="14">
-        <title id="archify-diagram-title">清砾双端目标架构 v0.2</title>
+        <title id="archify-diagram-title">清砾双端目标架构 v0.3</title>
         <desc id="archify-diagram-description">由 Archify 生成的架构图。</desc>
         <!-- Definitions -->
         <defs>
@@ -5318,8 +5318,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <text data-detail="fine" x="235" y="294" class="t-cloud" font-size="7" text-anchor="middle">共享包</text>
         </g>
 
-        <g id="node-webclient" data-node-id="webclient" data-node-label="Web 端 an.qingli.web" tabindex="0" role="button" aria-label="聚焦Web 端 an.qingli.web，Vue 3 蒸汽模式 · 待初始化, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="Vue 3 蒸汽模式 · 待初始化" data-node-tag="空仓库" data-node-context="架构组件">
-          <title>Web 端 an.qingli.web · Vue 3 蒸汽模式 · 待初始化 · 架构组件 · 空仓库</title>
+        <g id="node-webclient" data-node-id="webclient" data-node-label="Web 端 an.qingli.web" tabindex="0" role="button" aria-label="聚焦Web 端 an.qingli.web，Vue 3 · 纯 SPA（已定）, 架构组件" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="Vue 3 · 纯 SPA（已定）" data-node-tag="空仓库" data-node-context="架构组件">
+          <title>Web 端 an.qingli.web · Vue 3 · 纯 SPA（已定） · 架构组件 · 空仓库</title>
           <rect x="150" y="360" width="170" height="66" rx="8" class="c-mask"/>
           <rect x="150" y="360" width="170" height="66" rx="8" class="c-frontend" data-animate="node" style="--step:2" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(156 366) scale(0.6875)">
@@ -5329,7 +5329,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="235" y="391" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Web 端 an.qingli.web</text>
-        <text data-detail="context" x="235" y="407" class="t-muted" font-size="9" text-anchor="middle">Vue 3 蒸汽模式 · 待初始化</text>
+        <text data-detail="context" x="235" y="407" class="t-muted" font-size="9" text-anchor="middle">Vue 3 · 纯 SPA（已定）</text>
         <text data-detail="fine" x="235" y="418" class="t-frontend" font-size="7" text-anchor="middle">空仓库</text>
         </g>
 
@@ -5636,7 +5636,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <ul>
           <li>an.qingli.app 为官方模板：单次提交，仅 pages/index，vapor + bytecode + ts 已开启</li>
           <li>仅启用 APP-ANDROID；无 package.json，构建依赖 HBuilderX</li>
-          <li>an.qingli.web 为空仓库，需先脚手架初始化</li>
+          <li>an.qingli.web 为空仓库，首版定为纯 SPA</li>
         </ul>
       </div>
 
@@ -5655,12 +5655,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       <div class="card">
         <div class="card-header">
           <div class="card-dot amber"></div>
-          <h3>待确认</h3>
+          <h3>待确认与已知短板</h3>
         </div>
         <ul>
-          <li>Web 是否需要 SEO / SSR（决定鉴权是否改 Cookie）</li>
           <li>首发平台是否只有 Android</li>
           <li>服务端仓库位置、部署形态与 MySQL 托管方式</li>
+          <li>Web UI 库与 Vapor 启用粒度</li>
+          <li>SPA 下 SEO 弱、首屏依赖客户端，靠预渲染兜底</li>
         </ul>
       </div>
 
@@ -5672,7 +5673,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <ul>
           <li>access JWT 15 分钟 + refresh 30 天轮换，落库只存哈希</li>
           <li>refresh 按 family 追踪，检测重放即撤销整条链</li>
-          <li>验证码与 access 黑名单放 Redis</li>
+          <li>三端均用 Bearer token；验证码与黑名单放 Redis</li>
         </ul>
       </div>
     </div>
