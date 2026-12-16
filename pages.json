@@ -1,17 +1,142 @@
 {
-	"pages": [ //pages数组中第一项表示应用启动页，参考：https://doc.dcloud.net.cn/uni-app-x/collocation/pagesjson.html
+	"pages": [
 		{
 			"path": "pages/index/index",
 			"style": {
-				"navigationBarTitleText": "uni-app x"
+				"navigationStyle": "custom",
+				"backgroundColor": "#F0E9DA"
+			}
+		},
+		{
+			"path": "pages/today/index",
+			"style": {
+				"navigationBarTitleText": "今日"
+			}
+		},
+		{
+			"path": "pages/plan/index",
+			"style": {
+				"navigationBarTitleText": "计划"
+			}
+		},
+		{
+			"path": "pages/project/index",
+			"style": {
+				"navigationBarTitleText": "项目"
+			}
+		},
+		{
+			"path": "pages/family/index",
+			"style": {
+				"navigationBarTitleText": "家底"
+			}
+		},
+		{
+			"path": "pages/me/index",
+			"style": {
+				"navigationBarTitleText": "我的"
+			}
+		},
+		{
+			"path": "pages/quote/index",
+			"style": {
+				"navigationBarTitleText": "金句库"
+			}
+		},
+		{
+			"path": "pages/quote/edit",
+			"style": {
+				"navigationBarTitleText": "金句"
+			}
+		},
+		{
+			"path": "pages/quote/policy",
+			"style": {
+				"navigationBarTitleText": "展示策略"
+			}
+		},
+		{
+			"path": "pages/plan/new",
+			"style": {
+				"navigationBarTitleText": "新建待办"
+			}
+		},
+		{
+			"path": "pages/plan/detail",
+			"style": {
+				"navigationBarTitleText": "待办详情"
+			}
+		},
+		{
+			"path": "pages/project/month",
+			"style": {
+				"navigationBarTitleText": "月度视图"
+			}
+		},
+		{
+			"path": "pages/project/detail",
+			"style": {
+				"navigationBarTitleText": "项目详情"
+			}
+		},
+		{
+			"path": "pages/project/new",
+			"style": {
+				"navigationBarTitleText": "新建项目"
+			}
+		},
+		{
+			"path": "pages/me/settings",
+			"style": {
+				"navigationBarTitleText": "设置"
+			}
+		},
+		{
+			"path": "pages/placeholder/index",
+			"style": {
+				"navigationBarTitleText": "即将上线"
+			}
+		},
+		{
+			"path": "pages/login/index",
+			"style": {
+				"navigationBarTitleText": "登录"
 			}
 		}
 	],
 	"globalStyle": {
 		"navigationBarTextStyle": "black",
-		"navigationBarTitleText": "uni-app x",
-		"navigationBarBackgroundColor": "#F8F8F8",
-		"backgroundColor": "#F8F8F8"
+		"navigationBarTitleText": "清砾",
+		"navigationBarBackgroundColor": "#F6F4EF",
+		"backgroundColor": "#F6F4EF"
+	},
+	"tabBar": {
+		"color": "#A3A69F",
+		"selectedColor": "#2F6E5F",
+		"backgroundColor": "#FFFFFF",
+		"borderStyle": "black",
+		"list": [
+			{
+				"pagePath": "pages/today/index",
+				"text": "今日"
+			},
+			{
+				"pagePath": "pages/plan/index",
+				"text": "计划"
+			},
+			{
+				"pagePath": "pages/project/index",
+				"text": "项目"
+			},
+			{
+				"pagePath": "pages/family/index",
+				"text": "家底"
+			},
+			{
+				"pagePath": "pages/me/index",
+				"text": "我的"
+			}
+		]
 	},
 	"uniIdRouter": {}
 }

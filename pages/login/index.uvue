@@ -1,0 +1,98 @@
+<template>
+	<view class="page">
+		<view class="card" style="margin-top: 20px">
+			<view class="logo">
+				<text class="logo-text">砾</text>
+			</view>
+			<text class="h1" style="margin-top: 14px">开始清理你的沙砾</text>
+			<text class="tiny" style="margin-top: 6px">一个账号，全端同一份数据。首版为本地演示，验证码固定 123456。</text>
+
+			<view class="field" style="margin-top: 20px">
+				<text class="field-label">手机号</text>
+				<input class="input" v-model="phone" maxlength="11" placeholder="请输入手机号" />
+			</view>
+
+			<view class="field">
+				<text class="field-label">验证码</text>
+				<view class="row">
+					<input class="input" style="flex: 1" v-model="code" maxlength="6" placeholder="6 位验证码" />
+					<view class="btn" style="margin-left: 8px" @click="sendCode">
+						<text class="btn-text">{{ codeSent ? '已发送' : '获取验证码' }}</text>
+					</view>
+				</view>
+			</view>
+
+			<view class="btn btn-pri" style="margin-top: 6px" @click="login">
+				<text class="btn-pri-text">登录 / 注册</text>
+			</view>
+			<view class="btn" style="margin-top: 8px" @click="offline">
+				<text class="btn-text">先离线使用</text>
+			</view>
+
+			<text class="tiny" style="margin-top: 14px; text-align: center">登录即同意《用户协议》与《隐私政策》</text>
+		</view>
+
+		<view class="card">
+			<view class="row">
+				<view class="dot"></view>
+				<text class="h2" style="margin-left: 6px">多端同步</text>
+			</view>
+			<text class="tiny" style="margin-top: 6px">
+				登录后可在「我的 → 设置」查看已登录设备。首版无服务端，跨端实时同步需服务端接入后生效（F-13）。
+			</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { loadState, saveState } from '../../data/store'
+
+	const state = reactive(loadState())
+	const phone = ref('')
+	const code = ref('')
+	const codeSent = ref(false)
+
+	function sendCode() {
+		codeSent.value = true
+		uni.showToast({ title: '演示验证码：123456', icon: 'none' })
+	}
+
+	function login() {
+		if (phone.value.trim().length < 6) {
+			uni.showToast({ title: '请输入手机号', icon: 'none' })
+			return
+		}
+		if (code.value !== '123456') {
+			uni.showToast({ title: '验证码错误，演示验证码 123456', icon: 'none' })
+			return
+		}
+		state.user.loggedIn = true
+		state.user.phone = phone.value
+		state.user.nickname = '砾友'
+		saveState(state)
+		uni.showToast({ title: '已登录', icon: 'none' })
+		setTimeout(() => {
+			uni.switchTab({ url: '/pages/today/index' })
+		}, 300)
+	}
+
+	function offline() {
+		uni.switchTab({ url: '/pages/today/index' })
+	}
+</script>
+
+<style>
+	.logo {
+		width: 46px;
+		height: 46px;
+		border-radius: 14px;
+		background-color: #2F6E5F;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.logo-text {
+		font-size: 19px;
+		color: #FFFFFF;
+	}
+</style>

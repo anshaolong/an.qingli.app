@@ -1,0 +1,173 @@
+<template>
+	<view class="page">
+		<view class="card">
+			<view class="between switch-row">
+				<text class="body">开屏金句</text>
+				<switch :checked="draft.splashEnabled" color="#2F6E5F" @change="onSplashChange" />
+			</view>
+			<view class="between switch-row">
+				<text class="body">首页金句</text>
+				<switch :checked="draft.homeEnabled" color="#2F6E5F" @change="onHomeChange" />
+			</view>
+			<view class="between switch-row">
+				<text class="body">通知推送</text>
+				<switch :checked="draft.notifyEnabled" color="#2F6E5F" @change="onNotifyChange" />
+			</view>
+		</view>
+
+		<view class="card">
+			<text class="field-label">开屏方式</text>
+			<view class="row" style="flex-wrap: wrap">
+				<view class="chip" v-for="item in modes" :key="item.value" :class="draft.splashMode === item.value ? 'chip-on' : ''" @click="draft.splashMode = item.value">
+					<text :class="draft.splashMode === item.value ? 'chip-on-text' : 'chip-text'">{{ item.label }}</text>
+				</view>
+			</view>
+
+			<view class="field" style="margin-top: 8px">
+				<text class="field-label">轮播间隔：{{ draft.rotateInterval }} 秒</text>
+				<slider :value="draft.rotateInterval" min="2" max="10" step="1" activeColor="#2F6E5F" show-value @change="onIntervalChange" />
+			</view>
+
+			<text class="field-label">首页展示条数</text>
+			<view class="row">
+				<view class="chip" v-for="n in homeCounts" :key="n" :class="draft.homeCount === n ? 'chip-on' : ''" @click="draft.homeCount = n">
+					<text :class="draft.homeCount === n ? 'chip-on-text' : 'chip-text'">{{ n }} 条</text>
+				</view>
+			</view>
+			<text class="tiny" v-if="enabledCount < draft.homeCount" style="margin-top: 4px">
+				已启用 {{ enabledCount }} 句，少于配置条数时按实际数量展示，不补位。
+			</text>
+		</view>
+
+		<view class="card">
+			<view class="between switch-row">
+				<view class="col">
+					<text class="body">7 天内不重复</text>
+					<text class="tiny">同一句 7 天内优先不重复出现</text>
+				</view>
+				<switch :checked="draft.dedupe7d" color="#2F6E5F" @change="onDedupeChange" />
+			</view>
+
+			<view class="field" style="margin-top: 10px">
+				<text class="field-label">免打扰时段（支持跨 0 点）</text>
+				<view class="row">
+					<input class="input" style="flex: 1" v-model="draft.quietStart" placeholder="23:00" />
+					<text class="muted" style="margin: 0 8px">—</text>
+					<input class="input" style="flex: 1" v-model="draft.quietEnd" placeholder="07:00" />
+				</view>
+				<text class="tiny" style="margin-top: 4px">免打扰只影响通知，不影响开屏展示。</text>
+			</view>
+		</view>
+
+		<view class="card">
+			<text class="field-label">当前生效</text>
+			<text class="body">{{ summary }}</text>
+		</view>
+
+		<view class="btn btn-pri" @click="save">
+			<text class="btn-pri-text">保存</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import type { SplashMode } from '../../domain/types'
+	import { loadState, saveState, updatePolicy } from '../../data/store'
+
+	const state = reactive(loadState())
+	const draft = reactive({
+		splashEnabled: state.policy.splashEnabled,
+		homeEnabled: state.policy.homeEnabled,
+		notifyEnabled: state.policy.notifyEnabled,
+		splashMode: state.policy.splashMode as string,
+		rotateInterval: state.policy.rotateInterval,
+		homeCount: state.policy.homeCount,
+		dedupe7d: state.policy.dedupe7d,
+		quietStart: state.policy.quietStart,
+		quietEnd: state.policy.quietEnd,
+	})
+	const modes = [
+		{ value: 'rotate', label: '轮播' },
+		{ value: 'fixed', label: '单条固定' },
+		{ value: 'random', label: '每次随机' },
+	]
+	const homeCounts = [1, 2, 3]
+	const enabledCount = computed(() => state.quotes.filter((q) => q.enabled).length)
+	const summary = computed(() => {
+		const parts: string[] = []
+		parts.push(draft.splashEnabled ? `开屏 ${modeLabel(draft.splashMode)}` : '开屏已关闭')
+		parts.push(draft.homeEnabled ? `首页 ${draft.homeCount} 条` : '首页已关闭')
+		if (draft.dedupe7d) parts.push('7 天去重')
+		parts.push(`免打扰 ${draft.quietStart}–${draft.quietEnd}`)
+		return parts.join(' · ')
+	})
+
+	function modeLabel(mode: string): string {
+		if (mode === 'rotate') return '轮播'
+		if (mode === 'fixed') return '单条固定'
+		return '每次随机'
+	}
+
+	function onSplashChange(event: UniSwitchChangeEvent) {
+		draft.splashEnabled = event.detail.value
+	}
+
+	function onHomeChange(event: UniSwitchChangeEvent) {
+		draft.homeEnabled = event.detail.value
+	}
+
+	function onNotifyChange(event: UniSwitchChangeEvent) {
+		draft.notifyEnabled = event.detail.value
+	}
+
+	function onDedupeChange(event: UniSwitchChangeEvent) {
+		draft.dedupe7d = event.detail.value
+	}
+
+	function onIntervalChange(event: UniSliderChangeEvent) {
+		draft.rotateInterval = event.detail.value
+	}
+
+	function apply() {
+		updatePolicy(state, {
+			splashEnabled: draft.splashEnabled,
+			homeEnabled: draft.homeEnabled,
+			notifyEnabled: draft.notifyEnabled,
+			splashMode: draft.splashMode as SplashMode,
+			rotateInterval: draft.rotateInterval,
+			homeCount: draft.homeCount,
+			dedupe7d: draft.dedupe7d,
+			quietStart: draft.quietStart,
+			quietEnd: draft.quietEnd,
+		})
+		saveState(state)
+		uni.showToast({ title: '展示策略已生效', icon: 'none' })
+		setTimeout(() => {
+			uni.navigateBack()
+		}, 300)
+	}
+
+	function save() {
+		if (!draft.splashEnabled && !draft.homeEnabled && !draft.notifyEnabled) {
+			uni.showModal({
+				title: '三个展示位全部关闭',
+				content: '关闭后金句将不再出现，仍要保存吗？',
+				success: (res) => {
+					if (res.confirm) apply()
+				},
+			})
+			return
+		}
+		apply()
+	}
+</script>
+
+<style>
+	.switch-row {
+		padding: 8px 0;
+	}
+
+	.chip {
+		margin-bottom: 6px;
+	}
+</style>

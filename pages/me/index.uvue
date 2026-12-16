@@ -1,0 +1,211 @@
+<template>
+	<view class="page">
+		<view class="card">
+			<template v-if="state.user.loggedIn">
+				<view class="row">
+					<view class="avatar">
+						<text class="avatar-text">{{ avatarText }}</text>
+					</view>
+					<view class="col" style="flex: 1; margin-left: 12px">
+						<text class="h2">{{ state.user.nickname }}</text>
+						<text class="tiny" style="margin-top: 3px">{{ state.user.phone }} · 已使用 {{ state.usageDays }} 天</text>
+					</view>
+					<text class="tiny pri" @click="goSettings">设置 ›</text>
+				</view>
+			</template>
+			<template v-else>
+				<view class="row">
+					<view class="avatar">
+						<text class="avatar-text">砾</text>
+					</view>
+					<view class="col" style="flex: 1; margin-left: 12px">
+						<text class="h2">游客模式</text>
+						<text class="tiny" style="margin-top: 3px">登录后同一账号多端同步</text>
+					</view>
+					<view class="btn btn-pri" @click="goLogin">
+						<text class="btn-pri-text">登录</text>
+					</view>
+				</view>
+			</template>
+
+			<view class="divider"></view>
+
+			<view class="row">
+				<view class="stat">
+					<text class="stat-num">{{ stats.poolCount }}</text>
+					<text class="tiny">池中待办</text>
+				</view>
+				<view class="stat">
+					<text class="stat-num">{{ stats.activeProjects }}</text>
+					<text class="tiny">进行中项目</text>
+				</view>
+				<view class="stat">
+					<text class="stat-num">{{ stats.weekDone }}</text>
+					<text class="tiny">本周完成</text>
+				</view>
+			</view>
+		</view>
+
+		<view class="card">
+			<text class="h2">内容与系统</text>
+			<view class="menu-row" @click="goQuotes">
+				<view class="menu-icon">
+					<text class="menu-icon-text">句</text>
+				</view>
+				<view class="col" style="flex: 1; margin-left: 10px">
+					<text class="body">金句库</text>
+					<text class="tiny">{{ enabledQuotes }} 句已启用</text>
+				</view>
+				<text class="tiny">›</text>
+			</view>
+			<view class="menu-row" @click="goSettings">
+				<view class="menu-icon">
+					<text class="menu-icon-text">设</text>
+				</view>
+				<view class="col" style="flex: 1; margin-left: 10px">
+					<text class="body">设置</text>
+					<text class="tiny">展示策略 · 导出数据 · 账号</text>
+				</view>
+				<text class="tiny">›</text>
+			</view>
+		</view>
+
+		<view class="card">
+			<text class="h2">家底</text>
+			<view class="menu-row" v-for="item in familyItems" :key="item.module" @click="goPlaceholder(item.module)">
+				<view class="menu-icon">
+					<text class="menu-icon-text">{{ item.icon }}</text>
+				</view>
+				<view class="col" style="flex: 1; margin-left: 10px">
+					<text class="body">{{ item.module }}</text>
+					<text class="tiny">记下有什么、有多少</text>
+				</view>
+				<text class="soon">即将上线 · {{ item.version }}</text>
+			</view>
+		</view>
+
+		<view class="card">
+			<text class="h2">成长</text>
+			<view class="menu-row" v-for="item in growthItems" :key="item.module" @click="goPlaceholder(item.module)">
+				<view class="menu-icon">
+					<text class="menu-icon-text">{{ item.icon }}</text>
+				</view>
+				<view class="col" style="flex: 1; margin-left: 10px">
+					<text class="body">{{ item.module }}</text>
+					<text class="tiny">{{ item.desc }}</text>
+				</view>
+				<text class="soon">即将上线 · {{ item.version }}</text>
+			</view>
+		</view>
+
+		<text class="tiny" style="margin-top: 10px; text-align: center">清砾 V1 首版 · P0 · 入口在，功能不在</text>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { loadState, replaceState } from '../../data/store'
+	import { sortPool } from '../../domain/todos'
+	import { addDays, parseDateKey, todayKey } from '../../domain/date'
+
+	const state = reactive(loadState())
+
+	const familyItems = [
+		{ module: '资产', version: 'V1.1', icon: '物' },
+		{ module: '财务', version: 'V1.1', icon: '钱' },
+	]
+	const growthItems = [
+		{ module: '健康', version: 'V1.1', icon: '健', desc: '运动计划与打卡' },
+		{ module: '禀赋', version: 'V1.2', icon: '赋', desc: '多元理论测评与多维分析' },
+		{ module: '选择', version: 'V1.2', icon: '选', desc: '决策方法库与向导' },
+		{ module: '时间', version: 'V1.2', icon: '时', desc: '时间管理方法归纳' },
+	]
+
+	const avatarText = computed(() => (state.user.nickname ? state.user.nickname.slice(0, 1) : '砾'))
+	const enabledQuotes = computed(() => state.quotes.filter((q) => q.enabled).length)
+	const stats = computed(() => {
+		const today = todayKey()
+		const offset = (parseDateKey(today).getDay() + 6) % 7
+		const start = addDays(today, -offset)
+		return {
+			poolCount: sortPool(state.todos).length,
+			activeProjects: state.projects.filter((p) => p.status === 'active').length,
+			weekDone: state.todos.filter((t) => t.status === 'done' && t.completedAt && t.completedAt.slice(0, 10) >= start).length,
+		}
+	})
+
+	onShow(() => {
+		replaceState(state, loadState())
+	})
+
+	function goQuotes() {
+		uni.navigateTo({ url: '/pages/quote/index' })
+	}
+
+	function goSettings() {
+		uni.navigateTo({ url: '/pages/me/settings' })
+	}
+
+	function goLogin() {
+		uni.navigateTo({ url: '/pages/login/index' })
+	}
+
+	function goPlaceholder(module: string) {
+		uni.navigateTo({ url: '/pages/placeholder/index?module=' + module })
+	}
+</script>
+
+<style>
+	.avatar {
+		width: 44px;
+		height: 44px;
+		border-radius: 22px;
+		background-color: #2F6E5F;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.avatar-text {
+		font-size: 16px;
+		color: #FFFFFF;
+		font-weight: 600;
+	}
+
+	.stat {
+		flex: 1;
+		align-items: center;
+	}
+
+	.stat-num {
+		font-size: 22px;
+		font-weight: 600;
+		color: #1B1E1C;
+	}
+
+	.menu-row {
+		flex-direction: row;
+		align-items: center;
+		padding: 11px 0;
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: #EFECE4;
+	}
+
+	.menu-icon {
+		width: 32px;
+		height: 32px;
+		border-radius: 9px;
+		background-color: #F2F1EC;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.menu-icon-text {
+		font-size: 13px;
+		color: #6C706A;
+	}
+
+	.soon {
+		font-size: 10px;
+		color: #A3A69F;
+	}
+</style>

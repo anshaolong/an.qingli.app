@@ -1,0 +1,184 @@
+<template>
+	<view class="page">
+		<view class="card">
+			<view class="field">
+				<view class="between">
+					<text class="field-label">正文（最多 140 字）</text>
+					<text class="tiny">{{ form.text.length }} / 140</text>
+				</view>
+				<textarea class="textarea" v-model="form.text" maxlength="140" placeholder="写一句只对你说的话"></textarea>
+			</view>
+
+			<view class="field">
+				<text class="field-label">出处（选填）</text>
+				<input class="input" v-model="form.source" maxlength="40" placeholder="清砾 / 《荀子》" />
+			</view>
+
+			<view class="field">
+				<text class="field-label">标签（用、分隔）</text>
+				<input class="input" v-model="form.tags" placeholder="鼓励、自省" />
+			</view>
+
+			<view class="field">
+				<text class="field-label">展示位置（至少选一处）</text>
+				<view class="row" style="flex-wrap: wrap">
+					<view
+						class="chip"
+						v-for="item in placementList"
+						:key="item.value"
+						:class="hasPlacement(item.value) ? 'chip-on' : ''"
+						@click="togglePlacement(item.value)"
+					>
+						<text :class="hasPlacement(item.value) ? 'chip-on-text' : 'chip-text'">{{ item.label }}</text>
+					</view>
+				</view>
+			</view>
+		</view>
+
+		<view class="card">
+			<text class="field-label">首页样式实时预览</text>
+			<view class="preview">
+				<text class="preview-text">{{ form.text || '写一句只对你说的话' }}</text>
+				<text class="preview-src">— {{ form.source || '自建' }}{{ form.tags ? ' · ' + form.tags : '' }}</text>
+			</view>
+		</view>
+
+		<view class="btn btn-pri" :style="form.text.trim() && form.placements.length > 0 ? '' : 'opacity:0.5'" @click="save">
+			<text class="btn-pri-text">保存</text>
+		</view>
+		<view class="btn danger-outline" style="margin-top: 8px" v-if="form.id && !form.builtin" @click="remove">
+			<text class="btn-text danger">删除</text>
+		</view>
+		<text class="tiny" style="margin-top: 8px" v-if="form.builtin">内置金句不可删除，可停用。</text>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import type { QuotePlacement } from '../../domain/types'
+	import { deleteQuote, loadState, saveQuote, saveState } from '../../data/store'
+
+	const state = reactive(loadState())
+	const form = reactive({
+		id: '',
+		text: '',
+		source: '',
+		tags: '',
+		placements: ['splash', 'home'] as string[],
+		builtin: false,
+	})
+	const placementList = [
+		{ value: 'splash', label: '开屏' },
+		{ value: 'home', label: '首页' },
+		{ value: 'widget', label: '桌面组件' },
+	]
+
+	onLoad((options) => {
+		const id = options.id ?? ''
+		if (id !== '') {
+			const quote = state.quotes.find((q) => q.id === id)
+			if (quote) {
+				form.id = quote.id
+				form.text = quote.text
+				form.source = quote.source
+				form.tags = quote.tags.join('、')
+				form.placements = [...quote.placements]
+				form.builtin = quote.builtin
+			}
+		}
+	})
+
+	function hasPlacement(value: string): boolean {
+		return form.placements.indexOf(value) >= 0
+	}
+
+	function togglePlacement(value: string) {
+		const index = form.placements.indexOf(value)
+		if (index >= 0) form.placements.splice(index, 1)
+		else form.placements.push(value)
+	}
+
+	function save() {
+		if (!form.text.trim()) {
+			uni.showToast({ title: '写一句只对你说的话', icon: 'none' })
+			return
+		}
+		if (form.placements.length === 0) {
+			uni.showToast({ title: '至少选择一处展示', icon: 'none' })
+			return
+		}
+		const result = saveQuote(state, {
+			id: form.id === '' ? undefined : form.id,
+			text: form.text,
+			source: form.source,
+			tags: form.tags.split(/[、,\s]+/).filter((item) => item.length > 0),
+			placements: form.placements as QuotePlacement[],
+		})
+		if (!result.ok) {
+			uni.showToast({ title: result.message, icon: 'none' })
+			return
+		}
+		saveState(state)
+		uni.showToast({ title: result.message, icon: 'none' })
+		setTimeout(() => {
+			uni.navigateBack()
+		}, 300)
+	}
+
+	function remove() {
+		uni.showModal({
+			title: '删除金句',
+			content: '删除后不可恢复，确定继续？',
+			success: (res) => {
+				if (!res.confirm) return
+				const result = deleteQuote(state, form.id)
+				if (!result.ok) {
+					uni.showToast({ title: result.message, icon: 'none' })
+					return
+				}
+				saveState(state)
+				uni.navigateBack()
+			},
+		})
+	}
+</script>
+
+<style>
+	.textarea {
+		width: 100%;
+		height: 96px;
+		background-color: #FFFFFF;
+		border-width: 1px;
+		border-style: solid;
+		border-color: #E3E0D8;
+		border-radius: 10px;
+		padding: 9px 12px;
+		font-size: 14px;
+		color: #1B1E1C;
+	}
+
+	.preview {
+		background-color: #FAF6EC;
+		border-width: 1px;
+		border-style: solid;
+		border-color: #EEE2C9;
+		border-radius: 12px;
+		padding: 14px;
+	}
+
+	.preview-text {
+		font-size: 15px;
+		line-height: 24px;
+		color: #2F2C25;
+		font-weight: 500;
+	}
+
+	.preview-src {
+		font-size: 11px;
+		color: #A2906C;
+		margin-top: 6px;
+	}
+
+	.danger-outline {
+		border-color: #EDCFC9;
+	}
+</style>

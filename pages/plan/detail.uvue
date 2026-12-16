@@ -1,0 +1,272 @@
+<template>
+	<view class="page">
+		<template v-if="todo">
+			<view class="card">
+				<view class="field">
+					<text class="field-label">标题（点击修改，失焦保存）</text>
+					<input class="input" v-model="form.title" maxlength="60" @blur="saveTitle" />
+				</view>
+				<view class="row">
+					<text class="tiny">创建于 {{ todo.createdAt.slice(5, 10).replace('-', '/') }} · 第 {{ todo.postponeCount }} 次推迟</text>
+					<text class="tiny danger" v-if="todo.postponeCount >= 3"> · 要不要拆小一点？</text>
+				</view>
+
+				<view class="divider"></view>
+
+				<view class="kv">
+					<text class="kv-k">状态</text>
+					<view class="tag" :class="statusClass">
+						<text :class="statusTextClass">{{ statusLabel }}</text>
+					</view>
+				</view>
+
+				<view class="kv">
+					<text class="kv-k">优先级</text>
+					<view class="row">
+						<view class="chip" :class="form.priority === 'high' ? 'chip-on' : ''" @click="setPriority('high')">
+							<text :class="form.priority === 'high' ? 'chip-on-text' : 'chip-text'">高</text>
+						</view>
+						<view class="chip" :class="form.priority === 'medium' ? 'chip-on' : ''" @click="setPriority('medium')">
+							<text :class="form.priority === 'medium' ? 'chip-on-text' : 'chip-text'">中</text>
+						</view>
+						<view class="chip" :class="form.priority === 'low' ? 'chip-on' : ''" @click="setPriority('low')">
+							<text :class="form.priority === 'low' ? 'chip-on-text' : 'chip-text'">低</text>
+						</view>
+					</view>
+				</view>
+
+				<view class="kv">
+					<text class="kv-k">截止日</text>
+					<input class="input" style="width: 150px" v-model="form.dueDate" placeholder="YYYY-MM-DD" @blur="saveDue" />
+				</view>
+
+				<view class="kv">
+					<text class="kv-k">标签</text>
+					<input class="input" style="width: 170px" v-model="form.tags" placeholder="工作、生活" @blur="saveTags" />
+				</view>
+
+				<view class="kv" v-if="project">
+					<text class="kv-k">关联项目</text>
+					<text class="pri small" @click="goProject">{{ project.name }} ›</text>
+				</view>
+
+				<view class="divider"></view>
+				<text class="field-label">备注</text>
+				<textarea class="textarea" v-model="form.note" maxlength="500" @blur="saveNote" placeholder="补充一点上下文"></textarea>
+			</view>
+
+			<view class="card">
+				<view class="btn btn-pri" v-if="todo.status === 'open'" @click="complete">
+					<text class="btn-pri-text">标记完成</text>
+				</view>
+				<view class="btn btn-pri" v-else-if="todo.status === 'done'" @click="restore">
+					<text class="btn-pri-text">撤销完成</text>
+				</view>
+				<view class="btn btn-pri" v-else @click="restore">
+					<text class="btn-pri-text">恢复到待办池</text>
+				</view>
+
+				<view class="row" style="margin-top: 8px" v-if="todo.status === 'open'">
+					<view class="btn" style="flex: 1" @click="delay">
+						<text class="btn-text">延到明天</text>
+					</view>
+					<view class="btn" style="flex: 1; margin-left: 8px" @click="archive">
+						<text class="btn-text">归档</text>
+					</view>
+				</view>
+				<view class="btn" style="margin-top: 8px" @click="remove">
+					<text class="btn-text danger">删除</text>
+				</view>
+			</view>
+
+			<view class="btn" v-if="project" @click="goProject">
+				<text class="btn-text">查看项目：{{ project.name }} ›</text>
+			</view>
+		</template>
+
+		<view class="empty" v-else>
+			<text class="empty-title">待办不存在或已删除</text>
+			<view class="btn" style="margin-top: 10px" @click="goBack">
+				<text class="btn-text">返回</text>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import type { TodoPriority } from '../../domain/types'
+	import {
+		archiveTodo,
+		completeTodo,
+		delayTodo,
+		deleteTodo,
+		loadState,
+		restoreTodo,
+		saveState,
+		updateTodo,
+	} from '../../data/store'
+
+	const state = reactive(loadState())
+	const todoId = ref('')
+	const form = reactive({
+		title: '',
+		priority: 'medium',
+		dueDate: '',
+		tags: '',
+		note: '',
+	})
+
+	const todo = computed(() => {
+		const found = state.todos.find((item) => item.id === todoId.value)
+		return found ? found : null
+	})
+	const project = computed(() => {
+		if (!todo.value || !todo.value.projectId) return null
+		const found = state.projects.find((item) => item.id === todo.value?.projectId)
+		return found ? found : null
+	})
+	const statusLabel = computed(() => {
+		if (!todo.value) return ''
+		if (todo.value.status === 'done') return '已完成'
+		if (todo.value.status === 'archived') return '已归档'
+		return '进行中'
+	})
+	const statusClass = computed(() => (todo.value && todo.value.status === 'done' ? 'tag-pri' : ''))
+	const statusTextClass = computed(() => (todo.value && todo.value.status === 'done' ? 'tag-pri-text' : 'tag-text'))
+
+	onLoad((options) => {
+		todoId.value = options.id ?? ''
+		syncForm()
+	})
+
+	function syncForm() {
+		if (!todo.value) return
+		form.title = todo.value.title
+		form.priority = todo.value.priority
+		form.dueDate = todo.value.dueDate ?? ''
+		form.tags = todo.value.tags.join('、')
+		form.note = todo.value.note
+	}
+
+	function saveTitle() {
+		if (!todo.value) return
+		updateTodo(state, todo.value.id, { title: form.title })
+		saveState(state)
+	}
+
+	function saveDue() {
+		if (!todo.value) return
+		if (form.dueDate !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(form.dueDate)) {
+			uni.showToast({ title: '格式应为 YYYY-MM-DD', icon: 'none' })
+			return
+		}
+		updateTodo(state, todo.value.id, { dueDate: form.dueDate === '' ? null : form.dueDate })
+		saveState(state)
+	}
+
+	function saveTags() {
+		if (!todo.value) return
+		updateTodo(state, todo.value.id, {
+			tags: form.tags.split(/[、,\s]+/).filter((item) => item.length > 0),
+		})
+		saveState(state)
+	}
+
+	function saveNote() {
+		if (!todo.value) return
+		updateTodo(state, todo.value.id, { note: form.note })
+		saveState(state)
+	}
+
+	function setPriority(value: string) {
+		if (!todo.value) return
+		form.priority = value
+		updateTodo(state, todo.value.id, { priority: value as TodoPriority })
+		saveState(state)
+	}
+
+	function complete() {
+		if (!todo.value) return
+		completeTodo(state, todo.value.id)
+		saveState(state)
+		uni.showToast({ title: '已完成', icon: 'none' })
+		setTimeout(() => {
+			uni.navigateBack()
+		}, 300)
+	}
+
+	function delay() {
+		if (!todo.value) return
+		delayTodo(state, todo.value.id)
+		saveState(state)
+		uni.showToast({ title: '已延到明天', icon: 'none' })
+	}
+
+	function archive() {
+		if (!todo.value) return
+		archiveTodo(state, todo.value.id)
+		saveState(state)
+		uni.navigateBack()
+	}
+
+	function restore() {
+		if (!todo.value) return
+		restoreTodo(state, todo.value.id)
+		saveState(state)
+	}
+
+	function remove() {
+		if (!todo.value) return
+		const id = todo.value.id
+		uni.showModal({
+			title: '删除待办',
+			content: '删除后不可恢复，确定继续？',
+			success: (res) => {
+				if (!res.confirm) return
+				deleteTodo(state, id)
+				saveState(state)
+				uni.navigateBack()
+			},
+		})
+	}
+
+	function goProject() {
+		if (project.value) {
+			uni.navigateTo({ url: '/pages/project/detail?id=' + project.value.id })
+		}
+	}
+
+	function goBack() {
+		uni.navigateBack()
+	}
+</script>
+
+<style>
+	.kv {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		padding: 9px 0;
+		border-bottom-width: 1px;
+		border-bottom-style: dashed;
+		border-bottom-color: #EFECE4;
+	}
+
+	.kv-k {
+		font-size: 12px;
+		color: #8A8D86;
+	}
+
+	.textarea {
+		width: 100%;
+		height: 84px;
+		background-color: #FFFFFF;
+		border-width: 1px;
+		border-style: solid;
+		border-color: #E3E0D8;
+		border-radius: 10px;
+		padding: 9px 12px;
+		font-size: 13px;
+		color: #1B1E1C;
+	}
+</style>

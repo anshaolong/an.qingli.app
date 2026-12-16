@@ -1,0 +1,139 @@
+<template>
+	<view class="page">
+		<text class="h1">家底</text>
+		<text class="tiny" style="margin-top: 4px">资产与财务正在路上</text>
+
+		<view class="card" style="margin-top: 12px">
+			<view class="row">
+				<view class="badge">
+					<text class="badge-text">砾</text>
+				</view>
+				<view class="col" style="flex: 1; margin-left: 12px">
+					<text class="h2">资产 · 财务 · V1.1</text>
+					<text class="tiny" style="margin-top: 4px">记下有什么、值多少、放在哪，月底知道钱流向哪。</text>
+				</view>
+			</view>
+			<view class="divider"></view>
+			<view class="point-row" v-for="(item, index) in points" :key="index">
+				<view class="point-num">
+					<text class="point-num-text">{{ index + 1 }}</text>
+				</view>
+				<text class="small">{{ item }}</text>
+			</view>
+			<view class="divider"></view>
+			<view class="row">
+				<view class="btn btn-pri" style="flex: 1" @click="goToday">
+					<text class="btn-pri-text">回到今日</text>
+				</view>
+				<view class="btn" style="flex: 1; margin-left: 8px" @click="notify">
+					<text class="btn-text">上线时通知我</text>
+				</view>
+			</view>
+		</view>
+
+		<view class="card">
+			<text class="h2">后续入口</text>
+			<view class="menu-row" v-for="item in entries" :key="item.module" @click="goPlaceholder(item.module)">
+				<view class="menu-icon">
+					<text class="menu-icon-text">{{ item.icon }}</text>
+				</view>
+				<view class="col" style="flex: 1; margin-left: 10px">
+					<text class="body">{{ item.module }}</text>
+					<text class="tiny">{{ item.desc }}</text>
+				</view>
+				<text class="soon">即将上线 · V1.1</text>
+			</view>
+		</view>
+
+		<text class="tiny" style="margin-top: 10px">首版保留家底 Tab 与入口，功能在 V1.1 填入，导航结构不变。</text>
+	</view>
+</template>
+
+<script setup lang="ts">
+	const points = [
+		'按分类与位置整理物品清单',
+		'记录估值变化与借出状态',
+		'账户余额与月度支出结构',
+	]
+	const entries = [
+		{ module: '资产', icon: '物', desc: '有什么、值多少、在哪' },
+		{ module: '财务', icon: '钱', desc: '账户、余额与流水' },
+	]
+
+	function goToday() {
+		uni.switchTab({ url: '/pages/today/index' })
+	}
+
+	function notify() {
+		uni.showToast({ title: '上线时会在应用内提醒你', icon: 'none' })
+	}
+
+	function goPlaceholder(module: string) {
+		uni.navigateTo({ url: '/pages/placeholder/index?module=' + module })
+	}
+</script>
+
+<style>
+	.badge {
+		width: 46px;
+		height: 46px;
+		border-radius: 14px;
+		background-color: #E8F0EC;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.badge-text {
+		font-size: 19px;
+		color: #2F6E5F;
+	}
+
+	.point-row {
+		flex-direction: row;
+		align-items: center;
+		padding: 6px 0;
+	}
+
+	.point-num {
+		width: 20px;
+		height: 20px;
+		border-radius: 10px;
+		background-color: #E8F0EC;
+		align-items: center;
+		justify-content: center;
+		margin-right: 8px;
+	}
+
+	.point-num-text {
+		font-size: 10px;
+		color: #2F6E5F;
+	}
+
+	.menu-row {
+		flex-direction: row;
+		align-items: center;
+		padding: 11px 0;
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: #EFECE4;
+	}
+
+	.menu-icon {
+		width: 32px;
+		height: 32px;
+		border-radius: 9px;
+		background-color: #F2F1EC;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.menu-icon-text {
+		font-size: 13px;
+		color: #6C706A;
+	}
+
+	.soon {
+		font-size: 10px;
+		color: #A3A69F;
+	}
+</style>

@@ -1,0 +1,396 @@
+<template>
+	<view class="page">
+		<!-- 今日聚焦 -->
+		<template v-if="!showPool">
+			<view class="between">
+				<view class="col">
+					<text class="h1">今日聚焦</text>
+					<text class="tiny" style="margin-top: 4px">{{ dateTitle }} · 完成 {{ completedCount }} / 3</text>
+				</view>
+				<view class="row">
+					<view class="btn" @click="openPool">
+						<text class="btn-text">全部 {{ poolTotal }}</text>
+					</view>
+					<view class="btn btn-pri" style="margin-left: 8px" @click="goNew">
+						<text class="btn-pri-text">＋ 新建</text>
+					</view>
+				</view>
+			</view>
+
+			<view class="card" style="margin-top: 12px">
+				<view class="between">
+					<text class="h2">三件事</text>
+					<text class="tiny">顺序即执行顺序</text>
+				</view>
+
+				<view class="done-row" v-for="todo in doneSlots" :key="'done' + todo.id">
+					<view class="check check-on">
+						<text class="check-text">✓</text>
+					</view>
+					<text class="done-title">{{ todo.title }}</text>
+				</view>
+
+				<view class="focus-card" v-for="(todo, index) in slotList" :key="index" :class="todo ? (index === 0 ? 'focus-card-active' : '') : 'focus-card-empty'">
+					<template v-if="todo">
+						<view class="between">
+							<view class="tag" :class="index === 0 ? 'tag-pri' : 'tag-sand'">
+								<text :class="index === 0 ? 'tag-pri-text' : 'tag-sand-text'">{{ slotLabel(index) }} · 0{{ index + 1 }}</text>
+							</view>
+							<view class="dot" :class="priorityDot(todo.priority)"></view>
+						</view>
+						<text class="focus-title" @click="goDetail(todo.id)">{{ todo.title }}</text>
+						<view class="row" style="margin-top: 4px; flex-wrap: wrap">
+							<view class="tag" v-for="tag in todo.tags" :key="tag">
+								<text class="tag-text">{{ tag }}</text>
+							</view>
+							<text class="tiny" :class="isOverdue(todo.dueDate) ? 'danger' : ''">
+								{{ dueText(todo.dueDate) }}{{ isOverdue(todo.dueDate) ? ' · 逾期' : '' }}
+							</text>
+							<text class="tiny" v-if="projectName(todo.projectId)"> · {{ projectName(todo.projectId) }}</text>
+						</view>
+						<view class="row" style="margin-top: 10px">
+							<view class="btn" style="flex: 1" @click="delay(todo.id)">
+								<text class="btn-text">延到明天</text>
+							</view>
+							<view class="btn btn-pri" style="flex: 1; margin-left: 8px" @click="complete(todo.id)">
+								<text class="btn-pri-text">完成</text>
+							</view>
+						</view>
+					</template>
+					<template v-else>
+						<text class="tiny" style="text-align: center">第 {{ index + 1 }} 格 · {{ poolTotal > 0 ? '池中不足 3 条' : '池子空了，去添加一件事' }}</text>
+					</template>
+				</view>
+
+				<view class="between" style="margin-top: 8px">
+					<text class="tiny">{{ doneSlots.length }} 件今日完成 · 撤销在提示条 5 秒内有效</text>
+				</view>
+			</view>
+
+			<view class="toastbar" v-if="undoVisible">
+				<text class="toastbar-text">已完成</text>
+				<text class="toastbar-action" @click="undo">撤销</text>
+			</view>
+		</template>
+
+		<!-- 待办池（全屏展开态） -->
+		<template v-else>
+			<view class="between">
+				<view class="col">
+					<text class="h1">待办池</text>
+					<text class="tiny" style="margin-top: 4px">{{ poolTotal }} 件未完成 · 今日完成 {{ doneSlots.length }}</text>
+				</view>
+				<view class="btn" @click="closePool">
+					<text class="btn-text">完成整理</text>
+				</view>
+			</view>
+
+			<view class="card" style="margin-top: 12px">
+				<view class="row">
+					<input
+						class="input"
+						style="flex: 1"
+						v-model="quickTitle"
+						placeholder="添加一件事，回车入池"
+						confirm-type="done"
+						@confirm="quickAdd"
+					/>
+					<view class="btn btn-pri" style="margin-left: 8px" @click="quickAdd">
+						<text class="btn-pri-text">添加</text>
+					</view>
+				</view>
+
+				<view class="row" style="margin-top: 12px; flex-wrap: wrap">
+					<view class="chip" :class="filter === 'all' ? 'chip-on' : ''" @click="setFilter('all')">
+						<text :class="filter === 'all' ? 'chip-on-text' : 'chip-text'">全部 {{ countAll }}</text>
+					</view>
+					<view class="chip" :class="filter === 'today' ? 'chip-on' : ''" @click="setFilter('today')">
+						<text :class="filter === 'today' ? 'chip-on-text' : 'chip-text'">今天 {{ countToday }}</text>
+					</view>
+					<view class="chip" :class="filter === 'week' ? 'chip-on' : ''" @click="setFilter('week')">
+						<text :class="filter === 'week' ? 'chip-on-text' : 'chip-text'">本周 {{ countWeek }}</text>
+					</view>
+					<view class="chip" :class="filter === 'archived' ? 'chip-on' : ''" @click="setFilter('archived')">
+						<text :class="filter === 'archived' ? 'chip-on-text' : 'chip-text'">已归档 {{ countArchived }}</text>
+					</view>
+				</view>
+
+				<view class="empty" v-if="poolList.length === 0">
+					<text class="empty-title">{{ filter === 'archived' ? '还没有归档的待办' : '池子空了' }}</text>
+					<text class="empty-text">{{ filter === 'archived' ? '归档的任务会保留在这里' : '在上方输入一件事，回车入池' }}</text>
+				</view>
+
+				<view class="pool-row" v-for="todo in poolList" :key="todo.id" @click="goDetail(todo.id)">
+					<view class="check" v-if="filter !== 'archived'" @click.stop="complete(todo.id)">
+						<text class="check-text" style="color: #CFD3CC">✓</text>
+					</view>
+					<view class="check check-on" v-else style="opacity: 0.4">
+						<text class="check-text">✓</text>
+					</view>
+					<view class="col" style="flex: 1; margin-left: 9px">
+						<text class="pool-title">{{ todo.title }}</text>
+						<view class="row" style="margin-top: 2px; flex-wrap: wrap">
+							<view class="tag" v-for="tag in todo.tags" :key="tag">
+								<text class="tag-text">{{ tag }}</text>
+							</view>
+							<text class="tiny" :class="isOverdue(todo.dueDate) ? 'danger' : ''">
+								{{ dueText(todo.dueDate) }}{{ isOverdue(todo.dueDate) ? ' · 逾期' : '' }}
+							</text>
+							<text class="tiny" v-if="todo.projectId"> · {{ projectName(todo.projectId) }}</text>
+						</view>
+					</view>
+					<view class="dot" :class="priorityDot(todo.priority)" style="margin-left: 6px"></view>
+					<template v-if="filter !== 'archived'">
+						<view class="mini-btn" @click.stop="move(todo.id, -1)">
+							<text class="mini-btn-text">↑</text>
+						</view>
+						<view class="mini-btn" @click.stop="move(todo.id, 1)">
+							<text class="mini-btn-text">↓</text>
+						</view>
+						<view class="mini-btn" @click.stop="archive(todo.id)">
+							<text class="mini-btn-text">归档</text>
+						</view>
+					</template>
+					<view class="mini-btn" v-else @click.stop="restore(todo.id)">
+						<text class="mini-btn-text">恢复</text>
+					</view>
+				</view>
+
+				<text class="tiny" style="margin-top: 8px">
+					{{ filter === 'archived' ? '归档项不参与补位' : '上下箭头调整补位顺序；关闭后统一重算三槽，避免连续跳动' }}
+				</text>
+			</view>
+
+			<view class="toastbar" v-if="undoVisible">
+				<text class="toastbar-text">已完成</text>
+				<text class="toastbar-action" @click="undo">撤销</text>
+			</view>
+		</template>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import type { UndoSnapshot } from '../../data/store'
+	import {
+		formatDateCN,
+		formatDue,
+		formatWeekday,
+		isOverdue,
+		isThisWeek,
+		isToday,
+		todayKey,
+	} from '../../domain/date'
+	import { doneSlotTodos, slotTodos, sortPool } from '../../domain/todos'
+	import {
+		addTodo,
+		archiveTodo,
+		completeTodo,
+		delayTodo,
+		ensureToday,
+		loadState,
+		moveTodo,
+		replaceState,
+		restoreTodo,
+		saveState,
+		undoComplete,
+	} from '../../data/store'
+
+	const state = reactive(loadState())
+	const showPool = ref(false)
+	const filter = ref('all')
+	const quickTitle = ref('')
+	const dateTitle = ref('')
+	const undoSnapshot = ref<UndoSnapshot | null>(null)
+	const undoVisible = ref(false)
+	let undoTimer = 0
+
+	const slotList = computed(() => slotTodos(state.todos, state.slots))
+	const doneSlots = computed(() => doneSlotTodos(state.todos, state.slots))
+	const completedCount = computed(() => Math.min(3, doneSlots.value.length))
+	const poolTotal = computed(() => sortPool(state.todos).length)
+	const countAll = computed(() => sortPool(state.todos).length)
+	const countToday = computed(() => sortPool(state.todos).filter((t) => isToday(t.dueDate)).length)
+	const countWeek = computed(() => sortPool(state.todos).filter((t) => isThisWeek(t.dueDate)).length)
+	const countArchived = computed(() => state.todos.filter((t) => t.status === 'archived').length)
+	const poolList = computed(() => {
+		if (filter.value === 'archived') return state.todos.filter((t) => t.status === 'archived')
+		const list = sortPool(state.todos)
+		if (filter.value === 'today') return list.filter((t) => isToday(t.dueDate))
+		if (filter.value === 'week') return list.filter((t) => isThisWeek(t.dueDate))
+		return list
+	})
+
+	onShow(() => {
+		replaceState(state, loadState())
+		ensureToday(state)
+		saveState(state)
+		const today = todayKey()
+		dateTitle.value = `${formatDateCN(today)} ${formatWeekday(today)}`
+	})
+
+	function setFilter(value: string) {
+		filter.value = value
+	}
+
+	function openPool() {
+		filter.value = 'all'
+		showPool.value = true
+	}
+
+	function closePool() {
+		ensureToday(state)
+		saveState(state)
+		showPool.value = false
+	}
+
+	function quickAdd() {
+		const title = quickTitle.value.trim()
+		if (!title) return
+		addTodo(state, { title: title }, 'tail')
+		saveState(state)
+		quickTitle.value = ''
+	}
+
+	function complete(id: string) {
+		const snapshot = completeTodo(state, id)
+		if (!snapshot) return
+		saveState(state)
+		undoSnapshot.value = snapshot
+		undoVisible.value = true
+		if (undoTimer) clearTimeout(undoTimer)
+		undoTimer = setTimeout(() => {
+			undoVisible.value = false
+		}, 5000)
+	}
+
+	function undo() {
+		if (!undoSnapshot.value) return
+		undoComplete(state, undoSnapshot.value)
+		saveState(state)
+		undoSnapshot.value = null
+		undoVisible.value = false
+	}
+
+	function delay(id: string) {
+		delayTodo(state, id)
+		saveState(state)
+		uni.showToast({ title: '已延到明天', icon: 'none' })
+	}
+
+	function archive(id: string) {
+		archiveTodo(state, id)
+		saveState(state)
+		uni.showToast({ title: '已归档', icon: 'none' })
+	}
+
+	function restore(id: string) {
+		restoreTodo(state, id)
+		saveState(state)
+	}
+
+	function move(id: string, direction: number) {
+		moveTodo(state, id, direction)
+		saveState(state)
+	}
+
+	function slotLabel(index: number): string {
+		return index === 0 ? '正在做' : '待开始'
+	}
+
+	function dueText(date: string | null): string {
+		return formatDue(date)
+	}
+
+	function priorityDot(priority: string): string {
+		if (priority === 'high') return 'dot-red'
+		if (priority === 'low') return 'dot-gray'
+		return 'dot-sand'
+	}
+
+	function projectName(id: string | null): string {
+		if (!id) return ''
+		const project = state.projects.find((p) => p.id === id)
+		return project ? project.name : ''
+	}
+
+	function goDetail(id: string) {
+		uni.navigateTo({ url: '/pages/plan/detail?id=' + id })
+	}
+
+	function goNew() {
+		uni.navigateTo({ url: '/pages/plan/new' })
+	}
+</script>
+
+<style>
+	.done-row {
+		flex-direction: row;
+		align-items: center;
+		padding: 10px 12px;
+		background-color: #F7F6F2;
+		border-radius: 10px;
+		margin-top: 8px;
+		opacity: 0.7;
+	}
+
+	.done-title {
+		font-size: 12px;
+		color: #8A8D86;
+		text-decoration: line-through;
+		margin-left: 9px;
+	}
+
+	.focus-card {
+		border-width: 1px;
+		border-style: solid;
+		border-color: #EFECE4;
+		border-radius: 12px;
+		padding: 12px;
+		margin-top: 9px;
+		background-color: #FFFFFF;
+	}
+
+	.focus-card-active {
+		border-color: #2F6E5F;
+	}
+
+	.focus-card-empty {
+		border-style: dashed;
+		border-color: #E3E0D8;
+		padding: 16px 12px;
+		align-items: center;
+	}
+
+	.focus-title {
+		font-size: 14px;
+		color: #1B1E1C;
+		font-weight: 600;
+		margin-top: 7px;
+	}
+
+	.pool-row {
+		flex-direction: row;
+		align-items: center;
+		padding: 11px 0;
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: #EFECE4;
+	}
+
+	.pool-title {
+		font-size: 13px;
+		color: #1B1E1C;
+	}
+
+	.mini-btn {
+		padding: 4px 6px;
+		border-radius: 6px;
+		background-color: #F6F4EF;
+		margin-left: 4px;
+	}
+
+	.mini-btn-text {
+		font-size: 11px;
+		color: #6C706A;
+	}
+</style>

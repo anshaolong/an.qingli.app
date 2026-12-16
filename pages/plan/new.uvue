@@ -1,0 +1,141 @@
+<template>
+	<view class="page">
+		<view class="card">
+			<view class="field">
+				<view class="between">
+					<text class="field-label">标题（最多 60 字）</text>
+					<text class="tiny">{{ form.title.length }} / 60</text>
+				</view>
+				<input class="input" v-model="form.title" maxlength="60" placeholder="例如：与设计师对齐项目时序图" />
+			</view>
+
+			<view class="field">
+				<text class="field-label">优先级</text>
+				<view class="row">
+					<view class="chip" :class="form.priority === 'high' ? 'chip-on' : ''" @click="setPriority('high')">
+						<text :class="form.priority === 'high' ? 'chip-on-text' : 'chip-text'">高</text>
+					</view>
+					<view class="chip" :class="form.priority === 'medium' ? 'chip-on' : ''" @click="setPriority('medium')">
+						<text :class="form.priority === 'medium' ? 'chip-on-text' : 'chip-text'">中</text>
+					</view>
+					<view class="chip" :class="form.priority === 'low' ? 'chip-on' : ''" @click="setPriority('low')">
+						<text :class="form.priority === 'low' ? 'chip-on-text' : 'chip-text'">低</text>
+					</view>
+				</view>
+			</view>
+
+			<view class="field">
+				<text class="field-label">截止日（YYYY-MM-DD，可留空）</text>
+				<input class="input" v-model="form.dueDate" placeholder="2026-12-18" />
+			</view>
+
+			<view class="field">
+				<text class="field-label">标签（用、或空格分隔）</text>
+				<input class="input" v-model="form.tags" placeholder="工作、生活" />
+			</view>
+
+			<view class="field" v-if="projects.length > 0">
+				<text class="field-label">关联项目（弱绑定，可不选）</text>
+				<view class="row" style="flex-wrap: wrap">
+					<view class="chip" :class="form.projectId === '' ? 'chip-on' : ''" @click="form.projectId = ''">
+						<text :class="form.projectId === '' ? 'chip-on-text' : 'chip-text'">不关联</text>
+					</view>
+					<view class="chip" v-for="project in projects" :key="project.id" :class="form.projectId === project.id ? 'chip-on' : ''" @click="form.projectId = project.id">
+						<text :class="form.projectId === project.id ? 'chip-on-text' : 'chip-text'">{{ project.name }}</text>
+					</view>
+				</view>
+			</view>
+
+			<view class="field">
+				<text class="field-label">备注（最多 500 字）</text>
+				<textarea class="textarea" v-model="form.note" maxlength="500" placeholder="补充一点上下文"></textarea>
+			</view>
+
+			<view class="between">
+				<text class="body">直接放入今日</text>
+				<switch :checked="form.toToday" color="#2F6E5F" @change="onTodayChange" />
+			</view>
+			<text class="tiny" style="margin-top: 4px">槽位已满时，会排在待办池首位。</text>
+		</view>
+
+		<view class="btn btn-pri" :style="canSave ? '' : 'opacity:0.5'" @click="save">
+			<text class="btn-pri-text">保存</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import type { Project, TodoPriority } from '../../domain/types'
+	import { addTodo, ensureToday, loadState, saveState } from '../../data/store'
+
+	const state = reactive(loadState())
+	const form = reactive({
+		title: '',
+		priority: 'medium',
+		dueDate: '',
+		tags: '',
+		projectId: '',
+		note: '',
+		toToday: false,
+	})
+	const projects = ref<Project[]>([])
+
+	const canSave = computed(() => form.title.trim().length > 0)
+
+	onLoad(() => {
+		projects.value = state.projects.filter((p) => p.status !== 'archived')
+	})
+
+	function setPriority(value: string) {
+		form.priority = value
+	}
+
+	function onTodayChange(event: UniSwitchChangeEvent) {
+		form.toToday = event.detail.value
+	}
+
+	function save() {
+		if (!form.title.trim()) {
+			uni.showToast({ title: '先写下要做的事', icon: 'none' })
+			return
+		}
+		if (form.dueDate !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(form.dueDate)) {
+			uni.showToast({ title: '截止日格式应为 YYYY-MM-DD', icon: 'none' })
+			return
+		}
+		addTodo(
+			state,
+			{
+				title: form.title,
+				priority: form.priority as TodoPriority,
+				dueDate: form.dueDate === '' ? null : form.dueDate,
+				tags: form.tags.split(/[、,\s]+/).filter((item) => item.length > 0),
+				projectId: form.projectId === '' ? null : form.projectId,
+				note: form.note,
+				toToday: form.toToday,
+			},
+			'head',
+		)
+		ensureToday(state)
+		saveState(state)
+		uni.showToast({ title: '已保存', icon: 'none' })
+		setTimeout(() => {
+			uni.navigateBack()
+		}, 300)
+	}
+</script>
+
+<style>
+	.textarea {
+		width: 100%;
+		height: 92px;
+		background-color: #FFFFFF;
+		border-width: 1px;
+		border-style: solid;
+		border-color: #E3E0D8;
+		border-radius: 10px;
+		padding: 9px 12px;
+		font-size: 13px;
+		color: #1B1E1C;
+	}
+</style>

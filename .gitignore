@@ -2,3 +2,7 @@ unpackage/
 .DS_Store
 .hbuilderx/
 .hbuilderv/
+
+# 本仓库只收录 App 端；Web 工程见 an.qingli.web
+web/
+qingli-v1-source.zip
