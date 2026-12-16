@@ -1,0 +1,314 @@
+<template>
+	<view class="page">
+		<view class="between">
+			<view class="col">
+				<text class="h1">项目时序</text>
+				<text class="tiny" style="margin-top: 4px">{{ year }} 年 · 进行中 {{ activeCount }} · 已完成 {{ doneCount }}</text>
+			</view>
+			<view class="row">
+				<view class="btn" @click="prevYear">
+					<text class="btn-text">‹</text>
+				</view>
+				<view class="btn" style="margin-left: 6px" @click="nextYear">
+					<text class="btn-text">{{ year + 1 }} ›</text>
+				</view>
+				<view class="btn btn-pri" style="margin-left: 6px" @click="goNew">
+					<text class="btn-pri-text">＋</text>
+				</view>
+			</view>
+		</view>
+
+		<view class="row" style="margin-top: 10px; flex-wrap: wrap">
+			<view class="chip" :class="dimension === '全部' ? 'chip-on' : ''" @click="dimension = '全部'">
+				<text :class="dimension === '全部' ? 'chip-on-text' : 'chip-text'">全部</text>
+			</view>
+			<view class="chip" v-for="item in dimensions" :key="item" :class="dimension === item ? 'chip-on' : ''" @click="dimension = item">
+				<text :class="dimension === item ? 'chip-on-text' : 'chip-text'">{{ item }}</text>
+			</view>
+		</view>
+		<view class="row" style="flex-wrap: wrap">
+			<view class="chip" :class="showDone ? 'chip-on' : ''" @click="showDone = !showDone">
+				<text :class="showDone ? 'chip-on-text' : 'chip-text'">显示已完成</text>
+			</view>
+			<view class="chip" :class="showArchived ? 'chip-on' : ''" @click="showArchived = !showArchived">
+				<text :class="showArchived ? 'chip-on-text' : 'chip-text'">显示归档</text>
+			</view>
+		</view>
+
+		<view class="card">
+			<view class="month-head">
+				<view class="month-cell" v-for="m in months" :key="m" @click="goMonth(m - 1)">
+					<text class="month-text">{{ m }}月</text>
+				</view>
+			</view>
+
+			<view class="empty" v-if="rows.length === 0">
+				<text class="empty-title">该筛选下暂无项目</text>
+				<text class="empty-text">先定一个 3 个月内能完成的目标</text>
+				<view class="btn btn-pri" style="margin-top: 10px" @click="goNew">
+					<text class="btn-pri-text">＋ 新建项目</text>
+				</view>
+			</view>
+
+			<view class="proj-item" v-for="row in rows" :key="row.project.id" @click="goDetail(row.project.id)">
+				<view class="between">
+					<view class="row" style="flex: 1">
+						<view class="dot" :class="dotClass(row.project.status, row.project.dimension)"></view>
+						<text class="proj-name">{{ row.project.name }}</text>
+						<view class="tag">
+							<text class="tag-text">{{ row.project.dimension }}</text>
+						</view>
+						<view class="tag tag-sand" v-if="row.project.longTerm">
+							<text class="tag-sand-text">长期</text>
+						</view>
+						<view class="tag" v-if="row.bar.crossStart || row.bar.crossEnd">
+							<text class="tag-text">跨年</text>
+						</view>
+					</view>
+					<text class="tiny">{{ progressOf(row.project) }}%</text>
+				</view>
+				<view class="track">
+					<view
+						class="gbar"
+						:class="barClass(row.project)"
+						:style="`left:${row.bar.left}%;width:${row.bar.width}%`"
+					></view>
+					<view class="gnow" v-if="isCurrentYear" :style="`left:${todayPercent}%`"></view>
+				</view>
+			</view>
+		</view>
+
+		<view class="row">
+			<view class="stat-card">
+				<text class="tiny">进行中</text>
+				<text class="stat-value">{{ activeCount }}</text>
+			</view>
+			<view class="stat-card" style="margin-left: 8px">
+				<text class="tiny">已完成</text>
+				<text class="stat-value">{{ doneCount }}</text>
+			</view>
+			<view class="stat-card" style="margin-left: 8px">
+				<text class="tiny">年度覆盖率</text>
+				<text class="stat-value">{{ coverage }}%</text>
+			</view>
+			<view class="stat-card" style="margin-left: 8px">
+				<text class="tiny">本月到期</text>
+				<text class="stat-value">{{ monthMilestoneCount }}</text>
+			</view>
+		</view>
+
+		<view class="card" style="margin-top: 12px">
+			<view class="between">
+				<text class="h2">本月临近里程碑</text>
+				<text class="tiny pri" @click="goMonth(currentMonth)">月视图 ›</text>
+			</view>
+			<view class="empty" v-if="nearMilestones.length === 0">
+				<text class="empty-text">本月暂无临近里程碑</text>
+			</view>
+			<view class="ms-row" v-for="item in nearMilestones" :key="item.milestone.id">
+				<view class="row" style="flex: 1">
+					<view class="dot dot-sand"></view>
+					<text class="small">{{ item.project.name }} · {{ item.milestone.name }}</text>
+				</view>
+				<text class="tiny">{{ item.milestone.date.slice(5) }} · {{ relativeText(item.milestone.date) }}</text>
+			</view>
+		</view>
+
+		<text class="tiny" style="margin-top: 10px">色条按自然月取整，红线为今日；跨年项目在本年度截断显示，长期项目延伸至 12 月。</text>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import type { Project } from '../../domain/types'
+	import type { TimelineBar } from '../../domain/projects'
+	import {
+		DIMENSIONS,
+		projectProgress,
+		timelineBar,
+		todayLinePercent,
+		upcomingMilestones,
+		yearCoverage,
+	} from '../../domain/projects'
+	import { MONTHS, parseDateKey, relativeDays, todayKey } from '../../domain/date'
+	import { loadState, replaceState } from '../../data/store'
+
+	const state = reactive(loadState())
+	const year = ref(parseDateKey(todayKey()).getFullYear())
+	const dimension = ref('全部')
+	const showDone = ref(false)
+	const showArchived = ref(false)
+	const dimensions = DIMENSIONS
+	const months = MONTHS
+
+	const currentMonth = computed(() => parseDateKey(todayKey()).getMonth())
+	const todayPercent = computed(() => todayLinePercent(year.value))
+	const isCurrentYear = computed(() => year.value === parseDateKey(todayKey()).getFullYear())
+	const rows = computed(() => {
+		const result: { project: Project; bar: TimelineBar }[] = []
+		state.projects.forEach((project) => {
+			if (dimension.value !== '全部' && project.dimension !== dimension.value) return
+			if (project.status === 'archived' && !showArchived.value) return
+			if (project.status === 'done' && !showDone.value && !showArchived.value) return
+			const bar = timelineBar(project, year.value)
+			if (bar) result.push({ project: project, bar: bar })
+		})
+		result.sort((a, b) => (a.project.startDate < b.project.startDate ? -1 : 1))
+		return result
+	})
+	const activeCount = computed(() => rows.value.filter((row) => row.project.status === 'active').length)
+	const doneCount = computed(() => rows.value.filter((row) => row.project.status === 'done').length)
+	const coverage = computed(() => {
+		const list: Project[] = []
+		rows.value.forEach((row) => list.push(row.project))
+		return yearCoverage(list, year.value)
+	})
+	const nearMilestones = computed(() => {
+		const list: Project[] = []
+		rows.value.forEach((row) => list.push(row.project))
+		return upcomingMilestones(list, year.value, currentMonth.value).slice(0, 5)
+	})
+	const monthMilestoneCount = computed(() => nearMilestones.value.length)
+
+	onShow(() => {
+		replaceState(state, loadState())
+	})
+
+	function prevYear() {
+		year.value = year.value - 1
+	}
+
+	function nextYear() {
+		year.value = year.value + 1
+	}
+
+	function progressOf(project: Project): number {
+		return projectProgress(project)
+	}
+
+	function dotClass(status: string, dim: string): string {
+		if (status === 'paused' || status === 'archived') return 'dot-gray'
+		if (dim === '家庭' || dim === '兴趣') return 'dot-sand'
+		return ''
+	}
+
+	function barClass(project: Project): string {
+		if (project.status === 'paused') return 'gbar-gray'
+		if (project.status === 'done') return 'gbar-done'
+		if (project.dimension === '家庭' || project.dimension === '兴趣') return 'gbar-sand'
+		return ''
+	}
+
+	function relativeText(date: string): string {
+		return relativeDays(date)
+	}
+
+	function goMonth(index: number) {
+		const month = `${year.value}-${pad(index + 1)}`
+		uni.navigateTo({ url: '/pages/project/month?month=' + month })
+	}
+
+	function pad(n: number): string {
+		return n < 10 ? `0${n}` : `${n}`
+	}
+
+	function goDetail(id: string) {
+		uni.navigateTo({ url: '/pages/project/detail?id=' + id })
+	}
+
+	function goNew() {
+		uni.navigateTo({ url: '/pages/project/new' })
+	}
+</script>
+
+<style>
+	.month-head {
+		flex-direction: row;
+		padding-bottom: 8px;
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: #EFECE4;
+	}
+
+	.month-cell {
+		flex: 1;
+		align-items: center;
+	}
+
+	.month-text {
+		font-size: 10px;
+		color: #8A8D86;
+	}
+
+	.proj-item {
+		padding: 11px 0;
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: #F6F4EE;
+	}
+
+	.proj-name {
+		font-size: 12px;
+		color: #1B1E1C;
+		margin-right: 5px;
+		max-width: 120px;
+	}
+
+	.track {
+		height: 26px;
+		margin-top: 6px;
+		background-color: #F8F6F1;
+		border-radius: 6px;
+		position: relative;
+	}
+
+	.gbar {
+		position: absolute;
+		top: 7px;
+		height: 12px;
+		border-radius: 6px;
+		background-color: #2F6E5F;
+	}
+
+	.gbar-sand {
+		background-color: #C9A05A;
+	}
+
+	.gbar-gray {
+		background-color: #A9AFA8;
+	}
+
+	.gbar-done {
+		background-color: #8BB3A7;
+	}
+
+	.gnow {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		width: 1px;
+		background-color: #C05B4D;
+	}
+
+	.stat-card {
+		flex: 1;
+		background-color: #FFFFFF;
+		border-width: 1px;
+		border-style: solid;
+		border-color: #EFECE4;
+		border-radius: 12px;
+		padding: 12px;
+	}
+
+	.stat-value {
+		font-size: 20px;
+		font-weight: 600;
+		color: #1B1E1C;
+		margin-top: 2px;
+	}
+
+	.ms-row {
+		flex-direction: row;
+		align-items: center;
+		padding: 7px 0;
+	}
+</style>

@@ -1,0 +1,461 @@
+<template>
+	<view class="page">
+		<view class="between">
+			<view class="col">
+				<text class="h1">{{ dateTitle }}</text>
+				<text class="tiny" style="margin-top: 4px">连续使用 {{ state.usageDays }} 天 · 今天只做 3 件事</text>
+			</view>
+			<view class="row">
+				<view class="btn" @click="goQuotes">
+					<text class="btn-text">金句库</text>
+				</view>
+				<view class="btn btn-pri" style="margin-left: 8px" @click="goNewTodo">
+					<text class="btn-pri-text">＋ 加一件事</text>
+				</view>
+			</view>
+		</view>
+
+		<view class="quote-card" v-if="homeQuotes.length > 0">
+			<text class="quote-text">{{ currentQuoteText }}</text>
+			<view class="between" style="margin-top: 10px">
+				<text class="quote-meta">— {{ currentQuoteMeta }}</text>
+				<view class="row" v-if="homeQuotes.length > 1" @click="rotateQuote">
+					<text class="quote-change">换一条 ›</text>
+				</view>
+			</view>
+		</view>
+		<view class="notice" v-else>
+			<text class="notice-text">首页金句已关闭或没有可用金句</text>
+			<text class="notice-action" @click="goQuotes">去开启</text>
+		</view>
+
+		<view class="card">
+			<view class="between">
+				<text class="h2">今日三件事</text>
+				<text class="tiny">完成 {{ completedCount }} / 3</text>
+			</view>
+
+			<view class="slot-row" v-for="todo in doneSlots" :key="todo.id">
+				<view class="check check-on">
+					<text class="check-text">✓</text>
+				</view>
+				<view class="col" style="flex: 1; margin-left: 10px">
+					<text class="slot-title-done">{{ todo.title }}</text>
+					<text class="tiny">{{ completedTime(todo.completedAt) }} 完成</text>
+				</view>
+			</view>
+
+			<view class="slot-row" v-for="(todo, index) in slotList" :key="index">
+				<template v-if="todo">
+					<view class="check" @click="complete(todo.id)">
+						<text class="check-text" style="color: #CFD3CC">✓</text>
+					</view>
+					<view class="col" style="flex: 1; margin-left: 10px">
+						<text class="slot-title" @click="goTodo(todo.id)">{{ todo.title }}</text>
+						<view class="row" style="margin-top: 3px; flex-wrap: wrap">
+							<view class="tag" :class="index === 0 ? 'tag-pri' : ''">
+								<text :class="index === 0 ? 'tag-pri-text' : 'tag-text'">{{ slotLabel(index) }}</text>
+							</view>
+							<view class="tag" v-for="tag in todo.tags" :key="tag">
+								<text class="tag-text">{{ tag }}</text>
+							</view>
+							<text class="tiny" :class="isOverdue(todo.dueDate) ? 'danger' : ''">
+								{{ dueText(todo.dueDate) }}{{ isOverdue(todo.dueDate) ? ' · 逾期' : '' }}
+							</text>
+						</view>
+					</view>
+					<view class="btn" @click="complete(todo.id)">
+						<text class="btn-text">完成</text>
+					</view>
+				</template>
+				<template v-else>
+					<view class="check" style="opacity: 0.4"></view>
+					<view class="col" style="flex: 1; margin-left: 10px">
+						<text class="tiny">第 {{ index + 1 }} 格 · {{ poolCount > 0 ? '池中不足 3 条' : '池子空了，去添加一件事' }}</text>
+					</view>
+				</template>
+			</view>
+
+			<view class="between" style="margin-top: 10px">
+				<text class="tiny">完成一条后，池中下一条自动补入第 3 格</text>
+				<text class="tiny pri" @click="goPlan">待办池 {{ poolCount }} ›</text>
+			</view>
+		</view>
+
+		<view class="card">
+			<view class="between">
+				<text class="h2">项目 · 进行中</text>
+				<text class="tiny pri" @click="goProject">时序图 ›</text>
+			</view>
+			<view v-if="activeProjects.length > 0">
+				<view class="row" style="margin-top: 8px; align-items: flex-end">
+					<text class="stat-num">{{ activeProjects.length }}</text>
+					<text class="tiny" style="margin-left: 4px; margin-bottom: 5px">个</text>
+					<text class="tiny" style="margin-left: 10px; margin-bottom: 5px">{{ weekMilestoneCount }} 个里程碑本周到期</text>
+				</view>
+				<view class="proj-row" v-for="project in topProjects" :key="project.id">
+					<view class="between">
+						<text class="small">{{ project.name }}</text>
+						<text class="tiny">{{ projectProgress(project) }}%</text>
+					</view>
+					<view class="bar" style="margin-top: 5px">
+						<view class="bar-in" :style="`width:${projectProgress(project)}%`"></view>
+					</view>
+				</view>
+				<text class="tiny" style="margin-top: 8px">{{ weekMilestoneText }}</text>
+			</view>
+			<view class="empty" v-else>
+				<text class="empty-title">还没有进行中的项目</text>
+				<text class="empty-text">先定一个 3 个月内能完成的目标</text>
+				<view class="btn btn-pri" style="margin-top: 10px" @click="goProject">
+					<text class="btn-pri-text">去创建</text>
+				</view>
+			</view>
+		</view>
+
+		<view class="card">
+			<view class="between">
+				<text class="h2">本周完成</text>
+				<text class="tiny pri" @click="goPlan">计划 ›</text>
+			</view>
+			<view class="row" style="margin-top: 8px; align-items: flex-end">
+				<text class="stat-num">{{ weekDone }}</text>
+				<text class="tiny" style="margin-left: 4px; margin-bottom: 5px">件</text>
+			</view>
+			<text class="tiny">池中还有 {{ poolCount }} 件待办</text>
+			<view class="week-row">
+				<view class="week-cell" v-for="day in weekDays" :key="day.date">
+					<text class="tiny">{{ day.label }}</text>
+					<view class="week-dot" :class="day.done ? 'week-dot-on' : (day.today ? 'week-dot-today' : '')">
+						<text :class="day.done ? 'week-dot-on-text' : 'week-dot-text'">{{ day.done ? '✓' : day.day }}</text>
+					</view>
+				</view>
+			</view>
+			<view class="week-done-row" v-for="item in weekCompleted" :key="item.id">
+				<text class="tiny" style="color: #3D423F">{{ item.title }}</text>
+				<text class="tiny">{{ doneStamp(item.completedAt) }}</text>
+			</view>
+			<text class="tiny" style="margin-top: 8px" v-if="weekCompleted.length === 0">本周还没有完成记录，先完成一件小事。</text>
+			<view class="divider"></view>
+			<text class="tiny">健康、资产、财务将在 V1.1 接入；首版本周完成只统计计划模块。</text>
+		</view>
+
+		<view class="toastbar" v-if="undoVisible">
+			<text class="toastbar-text">已完成</text>
+			<text class="toastbar-action" @click="undo">撤销</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import type { Quote } from '../../domain/types'
+	import type { UndoSnapshot } from '../../data/store'
+	import { addDays, formatDateCN, formatDue, formatWeekday, isOverdue, parseDateKey, todayKey } from '../../domain/date'
+	import { selectHomeQuotes } from '../../domain/quotes'
+	import { projectProgress, upcomingMilestones } from '../../domain/projects'
+	import { doneSlotTodos, slotTodos, sortPool } from '../../domain/todos'
+	import {
+		completeTodo,
+		ensureToday,
+		loadState,
+		markQuotesShown,
+		replaceState,
+		saveState,
+		undoComplete,
+	} from '../../data/store'
+
+	const state = reactive(loadState())
+	const homeQuotes = ref<Quote[]>([])
+	const quoteIndex = ref(0)
+	const undoSnapshot = ref<UndoSnapshot | null>(null)
+	const undoVisible = ref(false)
+	const weekDays = ref<{ label: string; date: string; day: number; done: boolean; today: boolean }[]>([])
+	const dateTitle = ref('')
+	const weekMilestoneCount = ref(0)
+	const weekMilestoneText = ref('')
+
+	let undoTimer = 0
+
+	const slotList = computed(() => slotTodos(state.todos, state.slots))
+	const doneSlots = computed(() => doneSlotTodos(state.todos, state.slots))
+	const completedCount = computed(() => Math.min(3, doneSlots.value.length))
+	const poolCount = computed(() => sortPool(state.todos).length)
+	const activeProjects = computed(() => state.projects.filter((p) => p.status === 'active'))
+	const topProjects = computed(() => {
+		const list = [...activeProjects.value]
+		list.sort((a, b) => projectProgress(b) - projectProgress(a))
+		return list.slice(0, 3)
+	})
+	const weekDone = computed(() => {
+		const today = todayKey()
+		const offset = (parseDateKey(today).getDay() + 6) % 7
+		const start = addDays(today, -offset)
+		return state.todos.filter((t) => t.status === 'done' && t.completedAt && t.completedAt.slice(0, 10) >= start).length
+	})
+	const weekCompleted = computed(() => {
+		const today = todayKey()
+		const offset = (parseDateKey(today).getDay() + 6) % 7
+		const start = addDays(today, -offset)
+		const list = state.todos.filter((todo) => todo.status === 'done' && todo.completedAt && todo.completedAt.slice(0, 10) >= start)
+		list.sort((a, b) => ((a.completedAt ?? '') < (b.completedAt ?? '') ? 1 : -1))
+		return list.slice(0, 3)
+	})
+	const currentQuoteText = computed(() => {
+		const quote = homeQuotes.value[quoteIndex.value]
+		return quote ? quote.text : ''
+	})
+	const currentQuoteMeta = computed(() => {
+		const quote = homeQuotes.value[quoteIndex.value]
+		if (!quote) return ''
+		const tags = quote.tags.length > 0 ? quote.tags.join(' · ') : '每日一句'
+		return `${quote.source || '自建'} · ${tags} · 第 ${quoteIndex.value + 1} / ${homeQuotes.value.length} 条`
+	})
+
+	onShow(() => {
+		refresh()
+	})
+
+	function refresh() {
+		replaceState(state, loadState())
+		ensureToday(state)
+		const today = todayKey()
+		dateTitle.value = `${formatDateCN(today)}，${formatWeekday(today)}`
+
+		homeQuotes.value = selectHomeQuotes(state.quotes, state.policy)
+		quoteIndex.value = 0
+		if (homeQuotes.value.length > 0) {
+			const ids: string[] = []
+			homeQuotes.value.forEach((q) => ids.push(q.id))
+			markQuotesShown(state, ids)
+		}
+		saveState(state)
+		buildWeek()
+		buildMilestones()
+	}
+
+	function buildWeek() {
+		const today = todayKey()
+		const offset = (parseDateKey(today).getDay() + 6) % 7
+		const start = addDays(today, -offset)
+		const labels = ['一', '二', '三', '四', '五', '六', '日']
+		const doneDates: string[] = []
+		state.todos.forEach((todo) => {
+			if (todo.status === 'done' && todo.completedAt) doneDates.push(todo.completedAt.slice(0, 10))
+		})
+		const list: { label: string; date: string; day: number; done: boolean; today: boolean }[] = []
+		for (let i = 0; i < 7; i++) {
+			const date = addDays(start, i)
+			list.push({
+				label: labels[i],
+				date,
+				day: parseDateKey(date).getDate(),
+				done: doneDates.indexOf(date) >= 0,
+				today: date === today,
+			})
+		}
+		weekDays.value = list
+	}
+
+	function buildMilestones() {
+		const today = todayKey()
+		const year = parseDateKey(today).getFullYear()
+		const list = upcomingMilestones(state.projects, year)
+		let count = 0
+		let firstText = ''
+		list.forEach((item) => {
+			const diff = Math.round((parseDateKey(item.milestone.date).getTime() - parseDateKey(today).getTime()) / 86400000)
+			if (diff >= 0 && diff <= 7) {
+				count++
+				if (firstText === '') firstText = `${item.milestone.name}（${item.milestone.date.slice(5)}）`
+			}
+		})
+		weekMilestoneCount.value = count
+		weekMilestoneText.value = count > 0 ? `本周到期：${firstText}` : '本周没有到期里程碑'
+	}
+
+	function rotateQuote() {
+		if (homeQuotes.value.length === 0) return
+		quoteIndex.value = (quoteIndex.value + 1) % homeQuotes.value.length
+	}
+
+	function complete(id: string) {
+		const snapshot = completeTodo(state, id)
+		if (!snapshot) return
+		saveState(state)
+		undoSnapshot.value = snapshot
+		undoVisible.value = true
+		if (undoTimer) clearTimeout(undoTimer)
+		undoTimer = setTimeout(() => {
+			undoVisible.value = false
+		}, 5000)
+	}
+
+	function undo() {
+		if (!undoSnapshot.value) return
+		undoComplete(state, undoSnapshot.value)
+		saveState(state)
+		undoSnapshot.value = null
+		undoVisible.value = false
+	}
+
+	function slotLabel(index: number): string {
+		return index === 0 ? '正在做' : '待开始'
+	}
+
+	function dueText(date: string | null): string {
+		return formatDue(date)
+	}
+
+	function completedTime(iso: string | null): string {
+		return iso ? iso.slice(11, 16) : ''
+	}
+
+	function doneStamp(iso: string | null): string {
+		if (!iso) return ''
+		return `${iso.slice(5, 10).replace('-', '/')} ${iso.slice(11, 16)}`
+	}
+
+	function goQuotes() {
+		uni.navigateTo({ url: '/pages/quote/index' })
+	}
+
+	function goNewTodo() {
+		uni.navigateTo({ url: '/pages/plan/new' })
+	}
+
+	function goPlan() {
+		uni.switchTab({ url: '/pages/plan/index' })
+	}
+
+	function goTodo(id: string) {
+		uni.navigateTo({ url: '/pages/plan/detail?id=' + id })
+	}
+
+	function goProject() {
+		uni.switchTab({ url: '/pages/project/index' })
+	}
+</script>
+
+<style>
+	.quote-card {
+		background-color: #FAF6EC;
+		border-width: 1px;
+		border-style: solid;
+		border-color: #EEE2C9;
+		border-radius: 14px;
+		padding: 18px;
+		margin-top: 12px;
+		margin-bottom: 12px;
+	}
+
+	.quote-card .quote-text {
+		font-size: 18px;
+		line-height: 30px;
+	}
+
+	.quote-meta {
+		font-size: 11px;
+		color: #A2906C;
+	}
+
+	.quote-change {
+		font-size: 11px;
+		color: #8A6A2C;
+	}
+
+	.notice {
+		flex-direction: row;
+		justify-content: space-between;
+		align-items: center;
+		background-color: #F7EFE1;
+		border-radius: 10px;
+		padding: 10px 12px;
+		margin-top: 12px;
+		margin-bottom: 12px;
+	}
+
+	.notice-text {
+		font-size: 12px;
+		color: #8A6A2C;
+	}
+
+	.notice-action {
+		font-size: 12px;
+		color: #2F6E5F;
+		font-weight: 600;
+	}
+
+	.slot-title {
+		font-size: 13px;
+		color: #1B1E1C;
+		font-weight: 600;
+	}
+
+	.slot-title-done {
+		font-size: 13px;
+		color: #8A8D86;
+		text-decoration: line-through;
+	}
+
+	.stat-num {
+		font-size: 28px;
+		font-weight: 600;
+		color: #1B1E1C;
+	}
+
+	.proj-row {
+		margin-top: 10px;
+	}
+
+	.week-row {
+		flex-direction: row;
+		justify-content: space-between;
+		margin-top: 10px;
+	}
+
+	.week-cell {
+		flex: 1;
+		align-items: center;
+	}
+
+	.week-dot {
+		width: 24px;
+		height: 24px;
+		border-radius: 12px;
+		border-width: 1px;
+		border-style: solid;
+		border-color: #E3E0D8;
+		align-items: center;
+		justify-content: center;
+		margin-top: 5px;
+	}
+
+	.week-dot-on {
+		background-color: #2F6E5F;
+		border-color: #2F6E5F;
+	}
+
+	.week-dot-today {
+		border-color: #2F6E5F;
+	}
+
+	.week-dot-text {
+		font-size: 10px;
+		color: #B3B6AF;
+	}
+
+	.week-dot-on-text {
+		font-size: 10px;
+		color: #FFFFFF;
+	}
+
+	.week-done-row {
+		flex-direction: row;
+		justify-content: space-between;
+		align-items: center;
+		padding: 5px 0;
+		border-bottom-width: 1px;
+		border-bottom-style: dashed;
+		border-bottom-color: #EFECE4;
+	}
+</style>

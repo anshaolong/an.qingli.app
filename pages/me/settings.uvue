@@ -1,0 +1,180 @@
+<template>
+	<view class="page">
+		<view class="card">
+			<text class="h2">账号与多端同步</text>
+			<template v-if="state.user.loggedIn">
+				<view class="row" style="margin-top: 10px">
+					<view class="avatar">
+						<text class="avatar-text">{{ state.user.nickname.slice(0, 1) }}</text>
+					</view>
+					<view class="col" style="flex: 1; margin-left: 10px">
+						<text class="body">{{ state.user.nickname }}</text>
+						<text class="tiny">{{ state.user.phone }} · 已使用 {{ state.usageDays }} 天</text>
+					</view>
+					<text class="tiny pri" @click="logout">退出登录</text>
+				</view>
+				<view class="divider"></view>
+				<text class="tiny">已登录设备（不强制下线）</text>
+				<view class="device-row" v-for="device in state.user.devices" :key="device.id">
+					<text class="small">{{ device.name }}</text>
+					<text class="tiny">{{ device.lastActive }}</text>
+				</view>
+			</template>
+			<view v-else style="margin-top: 10px">
+				<text class="tiny">当前为游客模式，数据仅保存在本机。</text>
+				<view class="btn btn-pri" style="margin-top: 10px" @click="goLogin">
+					<text class="btn-pri-text">去登录</text>
+				</view>
+			</view>
+		</view>
+
+		<view class="card">
+			<view class="between">
+				<text class="h2">金句展示策略</text>
+				<view class="btn" @click="goPolicy">
+					<text class="btn-text">去调整</text>
+				</view>
+			</view>
+			<view class="kv">
+				<text class="kv-k">开屏</text>
+				<text class="small">{{ state.policy.splashEnabled ? '开启' : '关闭' }}</text>
+			</view>
+			<view class="kv">
+				<text class="kv-k">首页</text>
+				<text class="small">{{ homeLabel }}</text>
+			</view>
+			<view class="kv">
+				<text class="kv-k">7 天去重</text>
+				<text class="small">{{ state.policy.dedupe7d ? '开启' : '关闭' }}</text>
+			</view>
+			<view class="kv">
+				<text class="kv-k">免打扰</text>
+				<text class="small">{{ state.policy.quietStart }} – {{ state.policy.quietEnd }}</text>
+			</view>
+		</view>
+
+		<view class="card">
+			<text class="h2">数据</text>
+			<text class="tiny" style="margin-top: 6px">导出 P0 栏目数据（金句 / 待办 / 项目 / 今日槽位）为 JSON，复制到剪贴板。</text>
+			<view class="btn btn-pri" style="margin-top: 10px" @click="exportData">
+				<text class="btn-pri-text">导出我的数据</text>
+			</view>
+			<view class="btn" style="margin-top: 8px" @click="reset">
+				<text class="btn-text danger">重置为示例数据</text>
+			</view>
+		</view>
+
+		<view class="card">
+			<text class="h2">关于清砾</text>
+			<view class="kv">
+				<text class="kv-k">版本</text>
+				<text class="small">V1 首版 · P0</text>
+			</view>
+			<view class="kv">
+				<text class="kv-k">范围</text>
+				<text class="small">金句 / 计划 / 项目</text>
+			</view>
+			<view class="kv">
+				<text class="kv-k">数据位置</text>
+				<text class="small">本机存储</text>
+			</view>
+			<view class="divider"></view>
+			<text class="tiny" style="line-height: 18px">
+				首版假设：Q-02 内置 10 句 + 自建；Q-03 开屏可关闭默认开启；Q-06 项目与待办弱绑定；Q-17 小程序轻量入口；Q-22 仅导出 P0 数据。
+			</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { exportJson, loadState, resetState, replaceState, saveState } from '../../data/store'
+
+	const state = reactive(loadState())
+	const homeLabel = computed(() => (state.policy.homeEnabled ? `${state.policy.homeCount} 条` : '关闭'))
+
+	onShow(() => {
+		replaceState(state, loadState())
+	})
+
+	function goPolicy() {
+		uni.navigateTo({ url: '/pages/quote/policy' })
+	}
+
+	function goLogin() {
+		uni.navigateTo({ url: '/pages/login/index' })
+	}
+
+	function logout() {
+		uni.showModal({
+			title: '退出登录',
+			content: '本机数据会保留，确定退出？',
+			success: (res) => {
+				if (!res.confirm) return
+				state.user.loggedIn = false
+				saveState(state)
+				uni.navigateBack()
+			},
+		})
+	}
+
+	function exportData() {
+		uni.setClipboardData({
+			data: exportJson(state),
+			success: () => {
+				uni.showToast({ title: '已复制到剪贴板', icon: 'none' })
+			},
+		})
+	}
+
+	function reset() {
+		uni.showModal({
+			title: '重置数据',
+			content: '会用示例数据覆盖当前本地数据，确定继续？',
+			success: (res) => {
+				if (!res.confirm) return
+				const fresh = resetState()
+				replaceState(state, fresh)
+				uni.showToast({ title: '已重置', icon: 'none' })
+			},
+		})
+	}
+</script>
+
+<style>
+	.avatar {
+		width: 40px;
+		height: 40px;
+		border-radius: 20px;
+		background-color: #2F6E5F;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.avatar-text {
+		font-size: 15px;
+		color: #FFFFFF;
+		font-weight: 600;
+	}
+
+	.device-row {
+		flex-direction: row;
+		justify-content: space-between;
+		align-items: center;
+		padding: 6px 0;
+	}
+
+	.kv {
+		flex-direction: row;
+		justify-content: space-between;
+		align-items: center;
+		padding: 8px 0;
+		border-bottom-width: 1px;
+		border-bottom-style: dashed;
+		border-bottom-color: #EFECE4;
+	}
+
+	.kv-k {
+		font-size: 12px;
+		color: #8A8D86;
+	}
+</style>

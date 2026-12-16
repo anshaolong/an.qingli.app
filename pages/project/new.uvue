@@ -1,0 +1,168 @@
+<template>
+	<view class="page">
+		<view class="card">
+			<view class="field">
+				<text class="field-label">项目名称（最多 40 字）</text>
+				<input class="input" v-model="form.name" maxlength="40" placeholder="例如：清砾 V1 设计" />
+			</view>
+
+			<view class="field">
+				<text class="field-label">维度</text>
+				<view class="row" style="flex-wrap: wrap">
+					<view class="chip" v-for="item in dimensions" :key="item" :class="form.dimension === item ? 'chip-on' : ''" @click="form.dimension = item">
+						<text :class="form.dimension === item ? 'chip-on-text' : 'chip-text'">{{ item }}</text>
+					</view>
+				</view>
+			</view>
+
+			<view class="field">
+				<text class="field-label">开始日期（YYYY-MM-DD）</text>
+				<input class="input" v-model="form.startDate" placeholder="2026-12-16" />
+			</view>
+
+			<view class="field">
+				<view class="between">
+					<text class="field-label">结束日期（YYYY-MM-DD）</text>
+					<view class="row">
+						<text class="tiny">长期项目</text>
+						<switch :checked="form.longTerm" color="#2F6E5F" style="margin-left: 6px" @change="onLongTermChange" />
+					</view>
+				</view>
+				<input class="input" v-model="form.endDate" placeholder="2027-03-31" :disabled="form.longTerm" />
+			</view>
+
+			<view class="field">
+				<text class="field-label">目标一句话</text>
+				<input class="input" v-model="form.goal" placeholder="这个项目完成后，什么会不一样？" />
+			</view>
+		</view>
+
+		<view class="card">
+			<text class="h2">里程碑</text>
+			<text class="tiny" style="margin-top: 4px">连续添加，保存时一次写入。</text>
+			<view class="row" style="margin-top: 10px">
+				<input class="input" style="flex: 1" v-model="milestoneName" placeholder="里程碑名称" @confirm="addMilestone" />
+			</view>
+			<view class="row" style="margin-top: 8px">
+				<input class="input" style="flex: 1" v-model="milestoneDate" placeholder="日期 YYYY-MM-DD" />
+				<view class="btn" style="margin-left: 8px" @click="addMilestone">
+					<text class="btn-text">添加</text>
+				</view>
+			</view>
+
+			<view class="ms-row" v-for="(item, index) in milestones" :key="index">
+				<view class="row" style="flex: 1">
+					<view class="dot"></view>
+					<text class="small">{{ item.name }}</text>
+					<text class="tiny" style="margin-left: 6px">{{ item.date }}</text>
+				</view>
+				<text class="tiny danger" @click="removeMilestone(index)">移除</text>
+			</view>
+
+			<view class="between" style="margin-top: 10px">
+				<text class="small">为每个里程碑生成待办</text>
+				<switch :checked="form.createTodos" color="#2F6E5F" @change="onCreateTodosChange" />
+			</view>
+		</view>
+
+		<view class="btn btn-pri" :style="form.name.trim() ? '' : 'opacity:0.5'" @click="save">
+			<text class="btn-pri-text">保存项目</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import type { ProjectDimension } from '../../domain/types'
+	import { DIMENSIONS } from '../../domain/projects'
+	import { todayKey } from '../../domain/date'
+	import { addProject, loadState, saveState } from '../../data/store'
+
+	const state = reactive(loadState())
+	const dimensions = DIMENSIONS
+	const form = reactive({
+		name: '',
+		dimension: '工作',
+		startDate: todayKey(),
+		endDate: '',
+		longTerm: false,
+		goal: '',
+		createTodos: false,
+	})
+	const milestoneName = ref('')
+	const milestoneDate = ref('')
+	const milestones = ref<{ name: string; date: string }[]>([])
+
+	function onLongTermChange(event: UniSwitchChangeEvent) {
+		form.longTerm = event.detail.value
+	}
+
+	function onCreateTodosChange(event: UniSwitchChangeEvent) {
+		form.createTodos = event.detail.value
+	}
+
+	function addMilestone() {
+		const name = milestoneName.value.trim()
+		if (!name) {
+			uni.showToast({ title: '先写里程碑名称', icon: 'none' })
+			return
+		}
+		if (milestoneDate.value !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(milestoneDate.value)) {
+			uni.showToast({ title: '日期格式应为 YYYY-MM-DD', icon: 'none' })
+			return
+		}
+		const date = milestoneDate.value === '' ? (form.endDate || form.startDate) : milestoneDate.value
+		milestones.value.push({ name: name, date: date })
+		milestoneName.value = ''
+	}
+
+	function removeMilestone(index: number) {
+		milestones.value.splice(index, 1)
+	}
+
+	function save() {
+		if (!form.name.trim()) {
+			uni.showToast({ title: '项目名称不能为空', icon: 'none' })
+			return
+		}
+		if (!/^\d{4}-\d{2}-\d{2}$/.test(form.startDate)) {
+			uni.showToast({ title: '开始日期格式应为 YYYY-MM-DD', icon: 'none' })
+			return
+		}
+		if (!form.longTerm) {
+			if (!/^\d{4}-\d{2}-\d{2}$/.test(form.endDate)) {
+				uni.showToast({ title: '结束日期格式应为 YYYY-MM-DD', icon: 'none' })
+				return
+			}
+			if (form.endDate < form.startDate) {
+				uni.showToast({ title: '结束日期不能早于开始日期', icon: 'none' })
+				return
+			}
+		}
+		addProject(state, {
+			name: form.name,
+			dimension: form.dimension as ProjectDimension,
+			startDate: form.startDate,
+			endDate: form.longTerm ? null : form.endDate,
+			longTerm: form.longTerm,
+			goal: form.goal,
+			milestones: milestones.value,
+			createTodos: form.createTodos,
+		})
+		saveState(state)
+		uni.showToast({ title: '项目已创建', icon: 'none' })
+		setTimeout(() => {
+			uni.navigateBack()
+		}, 300)
+	}
+</script>
+
+<style>
+	.ms-row {
+		flex-direction: row;
+		align-items: center;
+		padding: 8px 0;
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: #EFECE4;
+	}
+</style>

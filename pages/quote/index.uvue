@@ -1,0 +1,189 @@
+<template>
+	<view class="page">
+		<view class="between">
+			<view class="col">
+				<text class="h1">金句库</text>
+				<text class="tiny" style="margin-top: 4px">已启用 {{ enabledCount }} / 全部 {{ totalCount }}</text>
+			</view>
+			<view class="row">
+				<view class="btn" @click="goPolicy">
+					<text class="btn-text">展示策略</text>
+				</view>
+				<view class="btn btn-pri" style="margin-left: 8px" @click="goNew">
+					<text class="btn-pri-text">＋ 新建</text>
+				</view>
+			</view>
+		</view>
+
+		<text class="tiny" style="margin-top: 8px">{{ policySummary }}</text>
+
+		<view class="notice" v-if="enabledCount === 0">
+			<text class="notice-text">当前没有启用任何金句，开屏会回落到内置包</text>
+			<text class="notice-action" @click="enableAll">一键启用</text>
+		</view>
+
+		<view class="row" style="margin-top: 10px; flex-wrap: wrap">
+			<view class="chip" :class="filter === 'all' ? 'chip-on' : ''" @click="filter = 'all'">
+				<text :class="filter === 'all' ? 'chip-on-text' : 'chip-text'">全部 {{ totalCount }}</text>
+			</view>
+			<view class="chip" :class="filter === 'enabled' ? 'chip-on' : ''" @click="filter = 'enabled'">
+				<text :class="filter === 'enabled' ? 'chip-on-text' : 'chip-text'">已启用 {{ enabledCount }}</text>
+			</view>
+			<view class="chip" :class="filter === 'favorite' ? 'chip-on' : ''" @click="filter = 'favorite'">
+				<text :class="filter === 'favorite' ? 'chip-on-text' : 'chip-text'">收藏 {{ favoriteCount }}</text>
+			</view>
+		</view>
+
+		<view class="card" v-if="showSearch">
+			<input class="input" v-model="search" placeholder="搜索金句或出处" />
+		</view>
+
+		<view class="empty" v-if="list.length === 0">
+			<text class="empty-title">这里还没有句子</text>
+			<text class="empty-text">写一句只对你说的话，它会在开屏或首页出现</text>
+			<view class="btn btn-pri" style="margin-top: 10px" @click="goNew">
+				<text class="btn-pri-text">＋ 新建金句</text>
+			</view>
+		</view>
+
+		<view class="quote-card" v-for="quote in list" :key="quote.id" :class="quote.enabled ? '' : 'quote-card-off'" @click="goEdit(quote.id)">
+			<text class="quote-body">{{ quote.text }}</text>
+			<view class="row" style="margin-top: 8px; flex-wrap: wrap">
+				<text class="tiny">{{ quote.source || '自建' }}</text>
+				<view class="tag" v-for="tag in quote.tags" :key="tag">
+					<text class="tag-text">{{ tag }}</text>
+				</view>
+				<view class="tag" v-if="quote.builtin">
+					<text class="tag-text">内置</text>
+				</view>
+				<view class="tag tag-sand" v-if="quote.favorite">
+					<text class="tag-sand-text">收藏</text>
+				</view>
+			</view>
+			<view class="between" style="margin-top: 10px">
+				<text class="tiny" @click.stop="favorite(quote.id)">{{ quote.favorite ? '★ 已收藏' : '☆ 收藏' }}</text>
+				<view class="row">
+					<text class="tiny">{{ quote.enabled ? '已启用' : '已停用' }}</text>
+					<switch :checked="quote.enabled" color="#2F6E5F" style="margin-left: 6px" @change="toggle(quote.id)" />
+				</view>
+			</view>
+		</view>
+
+		<text class="tiny" style="margin-top: 12px">内置 10 句为公共领域或自撰内容，不可删除、可停用；展示池为空时自动回落到内置包。</text>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { loadState, saveState, toggleFavorite, toggleQuote } from '../../data/store'
+
+	const state = reactive(loadState())
+	const filter = ref('all')
+	const search = ref('')
+
+	const enabledCount = computed(() => state.quotes.filter((q) => q.enabled).length)
+	const totalCount = computed(() => state.quotes.length)
+	const favoriteCount = computed(() => state.quotes.filter((q) => q.favorite).length)
+	const showSearch = computed(() => totalCount.value > 50)
+	const policySummary = computed(() => {
+		const p = state.policy
+		const parts: string[] = []
+		parts.push(p.splashEnabled ? '开屏开启' : '开屏关闭')
+		parts.push(p.homeEnabled ? `首页 ${p.homeCount} 条` : '首页关闭')
+		if (p.dedupe7d) parts.push('7 天去重')
+		parts.push(`免打扰 ${p.quietStart}–${p.quietEnd}`)
+		return parts.join(' · ')
+	})
+	const list = computed(() => {
+		const keyword = search.value.trim()
+		return state.quotes.filter((quote) => {
+			if (filter.value === 'enabled' && !quote.enabled) return false
+			if (filter.value === 'favorite' && !quote.favorite) return false
+			if (keyword !== '' && quote.text.indexOf(keyword) < 0 && quote.source.indexOf(keyword) < 0) return false
+			return true
+		})
+	})
+
+	onShow(() => {
+		const fresh = loadState()
+		state.quotes = fresh.quotes
+		state.policy = fresh.policy
+	})
+
+	function toggle(id: string) {
+		toggleQuote(state, id)
+		saveState(state)
+		const quote = state.quotes.find((q) => q.id === id)
+		uni.showToast({ title: quote && quote.enabled ? '已启用' : '已停用', icon: 'none' })
+	}
+
+	function favorite(id: string) {
+		toggleFavorite(state, id)
+		saveState(state)
+	}
+
+	function enableAll() {
+		state.quotes.forEach((quote) => {
+			quote.enabled = true
+		})
+		saveState(state)
+		uni.showToast({ title: '已启用全部', icon: 'none' })
+	}
+
+	function goNew() {
+		uni.navigateTo({ url: '/pages/quote/edit' })
+	}
+
+	function goEdit(id: string) {
+		uni.navigateTo({ url: '/pages/quote/edit?id=' + id })
+	}
+
+	function goPolicy() {
+		uni.navigateTo({ url: '/pages/quote/policy' })
+	}
+</script>
+
+<style>
+	.notice {
+		flex-direction: row;
+		justify-content: space-between;
+		align-items: center;
+		background-color: #F7EFE1;
+		border-radius: 10px;
+		padding: 10px 12px;
+		margin-top: 10px;
+	}
+
+	.notice-text {
+		font-size: 12px;
+		color: #8A6A2C;
+		flex: 1;
+	}
+
+	.notice-action {
+		font-size: 12px;
+		color: #2F6E5F;
+		font-weight: 600;
+		margin-left: 8px;
+	}
+
+	.quote-card {
+		background-color: #FFFFFF;
+		border-width: 1px;
+		border-style: solid;
+		border-color: #EFECE4;
+		border-radius: 14px;
+		padding: 14px;
+		margin-top: 10px;
+	}
+
+	.quote-card-off {
+		opacity: 0.62;
+	}
+
+	.quote-body {
+		font-size: 14px;
+		line-height: 23px;
+		color: #1B1E1C;
+		font-weight: 500;
+	}
+</style>

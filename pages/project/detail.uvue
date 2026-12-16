@@ -1,0 +1,394 @@
+<template>
+	<view class="page">
+		<template v-if="project">
+			<view class="card">
+				<view class="row" style="align-items: flex-end">
+					<text class="big-percent">{{ progressOf() }}%</text>
+					<text class="tiny" style="margin-left: 8px; margin-bottom: 6px">进度</text>
+				</view>
+				<view class="bar" style="margin-top: 8px">
+					<view class="bar-in" :style="`width:${progressOf()}%`"></view>
+				</view>
+				<text class="h2" style="margin-top: 12px">{{ project.name }}</text>
+				<view class="row" style="margin-top: 6px; flex-wrap: wrap">
+					<view class="tag tag-pri">
+						<text class="tag-pri-text">{{ project.dimension }}</text>
+					</view>
+					<view class="tag" :class="project.status === 'paused' ? 'tag-sand' : ''">
+						<text :class="project.status === 'paused' ? 'tag-sand-text' : 'tag-text'">{{ statusLabel() }}</text>
+					</view>
+					<view class="tag" v-if="project.longTerm">
+						<text class="tag-text">长期</text>
+					</view>
+				</view>
+				<text class="tiny" style="margin-top: 8px">{{ periodText() }}</text>
+				<text class="tiny" style="margin-top: 2px">{{ remainingText() }}</text>
+				<view class="divider"></view>
+				<text class="tiny">目标</text>
+				<text class="body" style="margin-top: 3px">{{ project.goal || '还没有写下目标' }}</text>
+			</view>
+
+			<view class="card">
+				<view class="between">
+					<text class="h2">里程碑</text>
+					<text class="tiny">{{ doneMilestones }} / {{ project.milestones.length }}</text>
+				</view>
+
+				<view v-if="project.milestones.length === 0" style="margin-top: 10px">
+					<text class="tiny">暂无里程碑，进度可手动设置。</text>
+					<slider :value="project.manualProgress ?? 0" min="0" max="100" step="1" activeColor="#2F6E5F" show-value @change="onManualChange" />
+				</view>
+
+				<view class="ms-row" v-for="m in project.milestones" :key="m.id">
+					<view class="check" :class="m.done ? 'check-on' : ''" @click="toggle(m.id)">
+						<text class="check-text" :style="m.done ? '' : 'color:#CFD3CC'">✓</text>
+					</view>
+					<view class="col" style="flex: 1; margin-left: 8px">
+						<text class="ms-name" :class="m.done ? 'ms-done' : ''">{{ m.name }}</text>
+						<view class="row">
+							<text class="tiny">{{ m.date }}</text>
+							<text class="tiny" :class="milestoneOverdue(m.date) ? 'danger' : ''" v-if="!m.done"> · {{ relativeText(m.date) }}</text>
+						</view>
+					</view>
+					<view class="btn mini" v-if="!m.done" @click="generate(m.id, false)">
+						<text class="btn-text">入池</text>
+					</view>
+					<view class="btn mini btn-pri" style="margin-left: 4px" v-if="!m.done" @click="generate(m.id, true)">
+						<text class="btn-pri-text">今日</text>
+					</view>
+				</view>
+				<text class="tiny" style="margin-top: 8px" v-if="project.milestones.length > 0">勾选里程碑即时重算进度；「入池 / 今日」会生成一条关联待办。</text>
+			</view>
+
+			<view class="card">
+				<view class="between">
+					<text class="h2">关联待办</text>
+					<text class="tiny">{{ relatedTodos.length }} 条</text>
+				</view>
+				<view class="empty" v-if="relatedTodos.length === 0">
+					<text class="empty-text">还没有关联待办，可以从里程碑生成</text>
+				</view>
+				<view class="todo-row" v-for="todo in relatedTodos" :key="todo.id" @click="goTodo(todo.id)">
+					<view class="row" style="flex: 1">
+						<view class="dot" :class="todo.status === 'done' ? 'dot-gray' : ''"></view>
+						<text class="small" :class="todo.status === 'done' ? 'todo-done' : ''">{{ todo.title }}</text>
+					</view>
+					<text class="tiny">{{ todo.dueDate ?? '无截止' }}</text>
+				</view>
+			</view>
+
+			<view class="card" v-if="showEdit">
+				<text class="h2">编辑项目</text>
+				<view class="field" style="margin-top: 10px">
+					<text class="field-label">名称</text>
+					<input class="input" v-model="editForm.name" maxlength="40" />
+				</view>
+				<view class="field">
+					<text class="field-label">目标一句话</text>
+					<input class="input" v-model="editForm.goal" />
+				</view>
+				<view class="field">
+					<text class="field-label">开始日期</text>
+					<input class="input" v-model="editForm.startDate" placeholder="YYYY-MM-DD" />
+				</view>
+				<view class="field">
+					<view class="between">
+						<text class="field-label">结束日期</text>
+						<view class="row">
+							<text class="tiny">长期项目</text>
+							<switch :checked="editForm.longTerm" color="#2F6E5F" style="margin-left: 6px" @change="onEditLongTerm" />
+						</view>
+					</view>
+					<input class="input" v-model="editForm.endDate" placeholder="YYYY-MM-DD" :disabled="editForm.longTerm" />
+				</view>
+				<view class="row">
+					<view class="btn" style="flex: 1" @click="showEdit = false">
+						<text class="btn-text">取消</text>
+					</view>
+					<view class="btn btn-pri" style="flex: 1; margin-left: 8px" @click="saveEdit">
+						<text class="btn-pri-text">保存</text>
+					</view>
+				</view>
+			</view>
+
+			<view class="card">
+				<view class="row" style="flex-wrap: wrap">
+					<view class="btn" @click="startEdit">
+						<text class="btn-text">编辑</text>
+					</view>
+					<view class="btn" style="margin-left: 8px" v-if="project.status === 'active' || project.status === 'planning'" @click="pause">
+						<text class="btn-text">暂停</text>
+					</view>
+					<view class="btn" v-if="project.status === 'paused'" @click="resume">
+						<text class="btn-text">恢复</text>
+					</view>
+					<view class="btn" style="margin-left: 8px" v-if="project.status !== 'done'" @click="markDone">
+						<text class="btn-text">标记完成</text>
+					</view>
+					<view class="btn" style="margin-left: 8px" v-if="project.status !== 'archived'" @click="archive">
+						<text class="btn-text">归档</text>
+					</view>
+					<view class="btn" style="margin-left: 8px" @click="remove">
+						<text class="btn-text danger">删除</text>
+					</view>
+				</view>
+			</view>
+		</template>
+
+		<view class="empty" v-else>
+			<text class="empty-title">项目不存在或已删除</text>
+			<view class="btn" style="margin-top: 10px" @click="goBack">
+				<text class="btn-text">返回</text>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { STATUS_LABEL, projectProgress } from '../../domain/projects'
+	import { daysBetween, relativeDays, todayKey } from '../../domain/date'
+	import {
+		deleteProject,
+		generateTodoFromMilestone,
+		loadState,
+		saveState,
+		setProjectStatus,
+		toggleMilestone,
+		updateProject,
+	} from '../../data/store'
+
+	const state = reactive(loadState())
+	const projectId = ref('')
+	const showEdit = ref(false)
+	const editForm = reactive({
+		name: '',
+		goal: '',
+		startDate: '',
+		endDate: '',
+		longTerm: false,
+	})
+
+	const project = computed(() => {
+		const found = state.projects.find((item) => item.id === projectId.value)
+		return found ? found : null
+	})
+	const doneMilestones = computed(() => {
+		if (!project.value) return 0
+		return project.value.milestones.filter((m) => m.done).length
+	})
+	const relatedTodos = computed(() => {
+		if (!project.value) return []
+		return state.todos.filter((t) => t.projectId === projectId.value && t.status !== 'archived')
+	})
+
+	onLoad((options) => {
+		projectId.value = options.id ?? ''
+	})
+
+	function progressOf(): number {
+		return project.value ? projectProgress(project.value) : 0
+	}
+
+	function statusLabel(): string {
+		if (!project.value) return ''
+		return STATUS_LABEL[project.value.status]
+	}
+
+	function periodText(): string {
+		if (!project.value) return ''
+		const start = project.value.startDate.slice(0, 7)
+		const end = project.value.longTerm || !project.value.endDate ? '长期' : project.value.endDate.slice(0, 7)
+		return start + ' → ' + end
+	}
+
+	function remainingText(): string {
+		if (!project.value) return ''
+		if (!project.value.endDate || project.value.longTerm) return '长期项目，无结束日期'
+		const days = daysBetween(todayKey(), project.value.endDate)
+		return days >= 0 ? `剩余 ${days} 天` : `已逾期 ${-days} 天`
+	}
+
+	function relativeText(date: string): string {
+		return relativeDays(date)
+	}
+
+	function milestoneOverdue(date: string): boolean {
+		return daysBetween(todayKey(), date) < 0
+	}
+
+	function toggle(milestoneId: string) {		if (!project.value) return
+		const allDone = toggleMilestone(state, project.value.id, milestoneId)
+		saveState(state)
+		if (allDone) {
+			uni.showModal({
+				title: '里程碑全部完成',
+				content: '是否把这个项目标记为已完成？',
+				success: (res) => {
+					if (!res.confirm || !project.value) return
+					setProjectStatus(state, project.value.id, 'done')
+					saveState(state)
+				},
+			})
+		}
+	}
+
+	function onManualChange(event: UniSliderChangeEvent) {
+		if (!project.value) return
+		updateProject(state, project.value.id, { manualProgress: event.detail.value })
+		saveState(state)
+	}
+
+	function startEdit() {
+		if (!project.value) return
+		editForm.name = project.value.name
+		editForm.goal = project.value.goal
+		editForm.startDate = project.value.startDate
+		editForm.endDate = project.value.endDate ?? ''
+		editForm.longTerm = project.value.longTerm
+		showEdit.value = true
+	}
+
+	function onEditLongTerm(event: UniSwitchChangeEvent) {
+		editForm.longTerm = event.detail.value
+	}
+
+	function saveEdit() {
+		if (!project.value) return
+		if (!editForm.name.trim()) {
+			uni.showToast({ title: '项目名称不能为空', icon: 'none' })
+			return
+		}
+		if (!/^\d{4}-\d{2}-\d{2}$/.test(editForm.startDate)) {
+			uni.showToast({ title: '开始日期格式应为 YYYY-MM-DD', icon: 'none' })
+			return
+		}
+		if (!editForm.longTerm) {
+			if (!/^\d{4}-\d{2}-\d{2}$/.test(editForm.endDate)) {
+				uni.showToast({ title: '结束日期格式应为 YYYY-MM-DD', icon: 'none' })
+				return
+			}
+			if (editForm.endDate < editForm.startDate) {
+				uni.showToast({ title: '结束日期不能早于开始日期', icon: 'none' })
+				return
+			}
+		}
+		updateProject(state, project.value.id, {
+			name: editForm.name,
+			goal: editForm.goal,
+			startDate: editForm.startDate,
+			endDate: editForm.longTerm ? null : editForm.endDate,
+			longTerm: editForm.longTerm,
+		})
+		saveState(state)
+		showEdit.value = false
+		uni.showToast({ title: '项目已更新', icon: 'none' })
+	}
+
+	function generate(milestoneId: string, toToday: boolean) {
+		if (!project.value) return
+		const todo = generateTodoFromMilestone(state, project.value.id, milestoneId, toToday)
+		if (!todo) return
+		saveState(state)
+		uni.showToast({ title: toToday ? '已放入今日' : '已加入待办池', icon: 'none' })
+	}
+
+	function pause() {
+		if (!project.value) return
+		setProjectStatus(state, project.value.id, 'paused')
+		saveState(state)
+	}
+
+	function resume() {
+		if (!project.value) return
+		setProjectStatus(state, project.value.id, 'active')
+		saveState(state)
+	}
+
+	function markDone() {
+		if (!project.value) return
+		setProjectStatus(state, project.value.id, 'done')
+		saveState(state)
+	}
+
+	function archive() {
+		if (!project.value) return
+		uni.showModal({
+			title: '归档项目',
+			content: '归档后项目只读，且默认不出现在时序图。继续？',
+			success: (res) => {
+				if (!res.confirm || !project.value) return
+				setProjectStatus(state, project.value.id, 'archived')
+				saveState(state)
+				uni.navigateBack()
+			},
+		})
+	}
+
+	function remove() {
+		if (!project.value) return
+		uni.showModal({
+			title: '删除项目',
+			content: '关联待办会保留，只解除关联。确定删除？',
+			success: (res) => {
+				if (!res.confirm || !project.value) return
+				deleteProject(state, project.value.id)
+				saveState(state)
+				uni.navigateBack()
+			},
+		})
+	}
+
+	function goTodo(id: string) {
+		uni.navigateTo({ url: '/pages/plan/detail?id=' + id })
+	}
+
+	function goBack() {
+		uni.navigateBack()
+	}
+</script>
+
+<style>
+	.big-percent {
+		font-size: 40px;
+		font-weight: 600;
+		color: #2F6E5F;
+		line-height: 46px;
+	}
+
+	.ms-row {
+		flex-direction: row;
+		align-items: center;
+		padding: 9px 0;
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: #EFECE4;
+	}
+
+	.ms-name {
+		font-size: 13px;
+		color: #1B1E1C;
+	}
+
+	.ms-done {
+		color: #8A8D86;
+		text-decoration: line-through;
+	}
+
+	.mini {
+		padding: 5px 8px;
+	}
+
+	.todo-row {
+		flex-direction: row;
+		align-items: center;
+		padding: 8px 0;
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: #EFECE4;
+	}
+
+	.todo-done {
+		color: #8A8D86;
+		text-decoration: line-through;
+	}
+</style>

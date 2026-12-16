@@ -1,0 +1,221 @@
+<template>
+	<view class="page">
+		<view class="between">
+			<view class="btn" @click="changeMonth(-1)">
+				<text class="btn-text">‹ 上月</text>
+			</view>
+			<view class="col" style="align-items: center">
+				<text class="h1">{{ monthTitle }}</text>
+				<text class="tiny" style="margin-top: 2px">{{ monthProjects.length }} 个项目 · {{ monthMilestoneCount }} 个里程碑</text>
+			</view>
+			<view class="btn" @click="changeMonth(1)">
+				<text class="btn-text">下月 ›</text>
+			</view>
+		</view>
+
+		<view class="row" style="margin-top: 12px; flex-wrap: wrap">
+			<view class="chip" v-for="m in months" :key="m" :class="monthIndex === m - 1 ? 'chip-on' : ''" @click="setMonthIndex(m - 1)">
+				<text :class="monthIndex === m - 1 ? 'chip-on-text' : 'chip-text'">{{ m }}月</text>
+			</view>
+		</view>
+
+		<view class="empty" v-if="monthProjects.length === 0">
+			<text class="empty-title">这个月是空的</text>
+			<text class="empty-text">要不要留白，或者补一件事</text>
+			<view class="btn btn-pri" style="margin-top: 10px" @click="goNew">
+				<text class="btn-pri-text">＋ 新建项目</text>
+			</view>
+		</view>
+
+		<view v-for="group in groups" :key="group.name">
+			<view v-if="group.items.length > 0">
+				<text class="sec-title">{{ group.name }} · {{ group.items.length }}</text>
+				<view class="card proj-card" v-for="project in group.items" :key="project.id" @click="goDetail(project.id)">
+					<view class="between">
+						<view class="row" style="flex: 1">
+							<view class="dot" :class="project.status === 'paused' ? 'dot-gray' : ''"></view>
+							<text class="proj-title">{{ project.name }}</text>
+						</view>
+						<view class="tag" :class="project.status === 'paused' ? 'tag-sand' : ''">
+							<text :class="project.status === 'paused' ? 'tag-sand-text' : 'tag-text'">{{ statusLabel(project.status) }}</text>
+						</view>
+					</view>
+					<text class="tiny" style="margin-top: 4px">{{ project.dimension }} · {{ periodText(project) }}</text>
+					<view class="bar" style="margin-top: 8px">
+						<view class="bar-in" :style="`width:${progressOf(project)}%`"></view>
+					</view>
+					<view class="between" style="margin-top: 5px">
+						<text class="tiny">进度 {{ progressOf(project) }}%</text>
+						<text class="tiny">关联待办 {{ todoCount(project.id) }}</text>
+					</view>
+					<view class="between" style="margin-top: 8px" v-if="nearestMilestone(project)">
+						<text class="tiny">最近里程碑：{{ nearestMilestoneName(project) }}</text>
+						<text class="tiny" :class="milestoneOverdue(project) ? 'danger' : ''">{{ milestoneNearText(project) }}</text>
+					</view>
+					<view class="btn" style="margin-top: 10px" v-if="project.status === 'paused'" @click.stop="reactivate(project)">
+						<text class="btn-text">重新安排</text>
+					</view>
+				</view>
+			</view>
+		</view>
+
+		<view class="btn" style="margin-top: 12px" @click="goYear">
+			<text class="btn-text">返回年视图</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import type { Project } from '../../domain/types'
+	import { STATUS_LABEL, projectProgress } from '../../domain/projects'
+	import { MONTHS, daysBetween, formatMonthCN, parseDateKey, relativeDays, todayKey } from '../../domain/date'
+	import { loadState, replaceState, saveState, setProjectStatus } from '../../data/store'
+
+	const state = reactive(loadState())
+	const month = ref(todayKey().slice(0, 7))
+	const months = MONTHS
+
+	const monthIndex = computed(() => parseDateKey(month.value + '-01').getMonth())
+	const monthTitle = computed(() => formatMonthCN(month.value))
+	const monthProjects = computed(() => {
+		const start = month.value + '-01'
+		const end = month.value + '-' + pad(new Date(parseDateKey(start).getFullYear(), parseDateKey(start).getMonth() + 1, 0).getDate())
+		return state.projects.filter((project) => {
+			if (project.status === 'archived') return false
+			const projectEnd = project.endDate ?? '9999-12-31'
+			return project.startDate <= end && projectEnd >= start
+		})
+	})
+	const monthMilestoneCount = computed(() => {
+		let count = 0
+		monthProjects.value.forEach((project) => {
+			project.milestones.forEach((m) => {
+				if (m.date.slice(0, 7) === month.value) count++
+			})
+		})
+		return count
+	})
+	const groups = computed(() => {
+		const week: Project[] = []
+		const rest: Project[] = []
+		const paused: Project[] = []
+		monthProjects.value.forEach((project) => {
+			if (project.status === 'paused') {
+				paused.push(project)
+				return
+			}
+			let near = false
+			if (month.value === todayKey().slice(0, 7)) {
+				project.milestones.forEach((m) => {
+					if (m.done) return
+					const diff = daysBetween(todayKey(), m.date)
+					if (diff >= 0 && diff <= 7) near = true
+				})
+			}
+			if (near) week.push(project)
+			else rest.push(project)
+		})
+		return [
+			{ name: '本周', items: week },
+			{ name: '本月内', items: rest },
+			{ name: '已暂停', items: paused },
+		]
+	})
+
+	onLoad((options) => {
+		const value = options.month ?? ''
+		if (value !== '' && /^\d{4}-\d{2}$/.test(value)) {
+			month.value = value
+		}
+	})
+
+	onShow(() => {
+		replaceState(state, loadState())
+	})
+
+	function pad(n: number): string {
+		return n < 10 ? `0${n}` : `${n}`
+	}
+
+	function changeMonth(delta: number) {
+		const date = parseDateKey(month.value + '-01')
+		date.setMonth(date.getMonth() + delta)
+		month.value = `${date.getFullYear()}-${pad(date.getMonth() + 1)}`
+	}
+
+	function setMonthIndex(index: number) {
+		month.value = `${month.value.slice(0, 4)}-${pad(index + 1)}`
+	}
+
+	function statusLabel(status: string): string {
+		if (status === 'active') return STATUS_LABEL.active
+		if (status === 'planning') return STATUS_LABEL.planning
+		if (status === 'paused') return STATUS_LABEL.paused
+		if (status === 'done') return STATUS_LABEL.done
+		return STATUS_LABEL.archived
+	}
+
+	function progressOf(project: Project): number {
+		return projectProgress(project)
+	}
+
+	function periodText(project: Project): string {
+		return project.startDate.slice(0, 7) + ' → ' + (project.longTerm || !project.endDate ? '长期' : project.endDate.slice(0, 7))
+	}
+
+	function todoCount(id: string): number {
+		return state.todos.filter((t) => t.projectId === id && t.status !== 'archived').length
+	}
+
+	function nearestMilestone(project: Project) {
+		const list = project.milestones.filter((m) => !m.done)
+		list.sort((a, b) => (a.date < b.date ? -1 : 1))
+		return list.length > 0 ? list[0] : null
+	}
+
+	function nearestMilestoneName(project: Project): string {
+		const m = nearestMilestone(project)
+		return m ? m.name : ''
+	}
+
+	function milestoneNearText(project: Project): string {
+		const m = nearestMilestone(project)
+		return m ? relativeDays(m.date) : ''
+	}
+
+	function milestoneOverdue(project: Project): boolean {
+		const m = nearestMilestone(project)
+		return m ? daysBetween(todayKey(), m.date) < 0 : false
+	}
+
+	function reactivate(project: Project) {
+		setProjectStatus(state, project.id, 'active')
+		saveState(state)
+		uni.showToast({ title: '已恢复进行', icon: 'none' })
+	}
+
+	function goDetail(id: string) {
+		uni.navigateTo({ url: '/pages/project/detail?id=' + id })
+	}
+
+	function goNew() {
+		uni.navigateTo({ url: '/pages/project/new' })
+	}
+
+	function goYear() {
+		uni.navigateBack()
+	}
+</script>
+
+<style>
+	.proj-card {
+		margin-top: 8px;
+	}
+
+	.proj-title {
+		font-size: 14px;
+		color: #1B1E1C;
+		font-weight: 600;
+		margin-right: 6px;
+	}
+</style>

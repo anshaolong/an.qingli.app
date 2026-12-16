@@ -1,0 +1,116 @@
+<template>
+	<view class="page">
+		<view class="card">
+			<text class="h1">{{ info.module }} · {{ info.version }}</text>
+			<text class="tiny" style="margin-top: 6px">{{ info.desc }}</text>
+			<view class="divider"></view>
+			<text class="field-label">上线后你会看到</text>
+			<view class="point-row" v-for="(item, index) in info.points" :key="index">
+				<view class="point-num">
+					<text class="point-num-text">{{ index + 1 }}</text>
+				</view>
+				<text class="small" style="flex: 1">{{ item }}</text>
+			</view>
+			<view class="divider"></view>
+			<view class="row">
+				<view class="btn btn-pri" style="flex: 1" @click="goToday">
+					<text class="btn-pri-text">回到今日</text>
+				</view>
+				<view class="btn" style="flex: 1; margin-left: 8px" @click="notify">
+					<text class="btn-text">上线时通知我</text>
+				</view>
+			</view>
+		</view>
+
+		<text class="tiny" style="margin-top: 10px">入口与路由已保留，后续版本替换此页即可，不改导航结构。</text>
+	</view>
+</template>
+
+<script setup lang="ts">
+	const moduleName = ref('资产')
+
+	const info = computed(() => {
+		if (moduleName.value === '财务') {
+			return {
+				module: '财务',
+				version: 'V1.1',
+				desc: '账户、余额与流水，月底知道钱流向哪。',
+				points: ['账户余额总览', '记一笔与月度支出结构', '历史流水检索与导出'],
+			}
+		}
+		if (moduleName.value === '健康') {
+			return {
+				module: '健康',
+				version: 'V1.1',
+				desc: '按计划运动，看到连续记录，不断链。',
+				points: ['每周运动计划', '打卡与连续天数', '运动记录与周进度'],
+			}
+		}
+		if (moduleName.value === '禀赋') {
+			return {
+				module: '禀赋',
+				version: 'V1.2',
+				desc: '用多元理论测评认识自己的能力倾向。',
+				points: ['多维测评量表', '答题可中断并保存草稿', '只给能力倾向描述，不做职业结论'],
+			}
+		}
+		if (moduleName.value === '选择') {
+			return {
+				module: '选择',
+				version: 'V1.2',
+				desc: '用方法把选择拆开，让感觉变成可比较的依据。',
+				points: ['决策方法库', '决策向导（因素与权重）', '把结论转成待办'],
+			}
+		}
+		if (moduleName.value === '时间') {
+			return {
+				module: '时间',
+				version: 'V1.2',
+				desc: '找到一种可立刻套用的时间方法。',
+				points: ['时间方法库', '方法详情与步骤', '套用到计划生成待办'],
+			}
+		}
+		return {
+			module: '资产',
+			version: 'V1.1',
+			desc: '记下有什么、值多少、放在哪，以后能找到。',
+			points: ['按分类与位置整理物品清单', '记录估值变化与借出状态', '导出 CSV 做一次完整盘点'],
+		}
+	})
+
+	onLoad((options) => {
+		if (options.module) moduleName.value = options.module
+		uni.setNavigationBarTitle({ title: info.value.module })
+	})
+
+	function goToday() {
+		uni.switchTab({ url: '/pages/today/index' })
+	}
+
+	function notify() {
+		uni.showToast({ title: '已记录，上线时提醒你', icon: 'none' })
+	}
+</script>
+
+<style>
+	.point-row {
+		flex-direction: row;
+		align-items: center;
+		padding: 7px 0;
+	}
+
+	.point-num {
+		width: 20px;
+		height: 20px;
+		border-radius: 10px;
+		background-color: #E8F0EC;
+		align-items: center;
+		justify-content: center;
+		margin-right: 8px;
+	}
+
+	.point-num-text {
+		font-size: 10px;
+		color: #2F6E5F;
+	}
+</style>

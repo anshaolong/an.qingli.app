@@ -1,24 +1,241 @@
 <template>
-	<view>
-		<image class="logo" src="/static/logo.png"></image>
-		<text class="title">{{title}}</text>
+	<view class="splash" @click="enter">
+		<view class="splash-top">
+			<text class="splash-date">{{ dateText }}</text>
+			<text class="splash-brand">清砾</text>
+		</view>
+
+		<view class="splash-main" @touchstart="onTouchStart" @touchend="onTouchEnd">
+			<text class="splash-mark">“</text>
+			<text class="splash-quote">{{ quoteText }}</text>
+			<text class="splash-src">— {{ quoteSource }}</text>
+			<view class="splash-dots" v-if="previewPool.length > 1">
+				<view
+					v-for="(item, index) in previewPool"
+					:key="item.id"
+					class="splash-dot"
+					:class="index === dotIndex ? 'splash-dot-on' : ''"
+				></view>
+			</view>
+		</view>
+
+		<view class="splash-bottom">
+			<view class="col">
+				<text class="splash-days">连续第 {{ usageDays }} 天</text>
+				<text class="splash-hint">轻触继续 · 2.5 秒后自动进入</text>
+			</view>
+			<view class="splash-arrow">
+				<text class="splash-arrow-text">›</text>
+			</view>
+		</view>
 	</view>
 </template>
 
-<script setup>
-	const title = ref('Hello')
+<script setup lang="ts">
+	import type { AppState, Quote } from '../../domain/types'
+	import { formatDateCN, formatWeekday, todayKey } from '../../domain/date'
+	import { selectSplashQuote } from '../../domain/quotes'
+	import { loadState, markQuotesShown, saveState } from '../../data/store'
+
+	const quoteText = ref('让人疲惫的不是遥远的路途，而是鞋子里的沙砾。')
+	const quoteSource = ref('清砾 · 每日一句')
+	const previewPool = ref<Quote[]>([])
+	const dotIndex = ref(0)
+	const usageDays = ref(1)
+	const dateText = ref('')
+	const previewIndex = ref(0)
+
+	let state: AppState | null = null
+	let timer = 0
+	let touchStartX = 0
+	let entered = false
+	let swiped = false
+
+	onLoad(() => {
+		state = loadState()
+		usageDays.value = state.usageDays
+		dateText.value = `${formatDateCN(todayKey())} ${formatWeekday(todayKey())}`
+
+		if (!state.policy.splashEnabled) {
+			goToday()
+			return
+		}
+
+		const selection = selectSplashQuote(state.quotes, state.policy, state.quoteCursor)
+		previewPool.value = selection.pool
+		previewIndex.value = selection.index
+		dotIndex.value = selection.index
+		if (selection.quote) {
+			quoteText.value = selection.quote.text
+			quoteSource.value = selection.quote.source || '清砾'
+			markQuotesShown(state, [selection.quote.id])
+			saveState(state)
+		}
+
+		timer = setTimeout(() => {
+			enter()
+		}, 2500)
+	})
+
+	onUnload(() => {
+		if (timer) clearTimeout(timer)
+	})
+
+	function goToday() {
+		uni.switchTab({ url: '/pages/today/index' })
+	}
+
+	function enter() {
+		if (entered || swiped) return
+		entered = true
+		if (timer) clearTimeout(timer)
+		if (state) {
+			state.quoteCursor = state.quoteCursor + 1
+			saveState(state)
+		}
+		goToday()
+	}
+
+	function showIndex(index: number) {
+		const pool = previewPool.value
+		if (pool.length === 0) return
+		const next = (index + pool.length) % pool.length
+		previewIndex.value = next
+		dotIndex.value = next
+		const quote = pool[next]
+		if (quote) {
+			quoteText.value = quote.text
+			quoteSource.value = quote.source || '清砾'
+		}
+	}
+
+	function onTouchStart(event: UniTouchEvent) {
+		const touch = event.touches[0]
+		if (touch) touchStartX = touch.clientX
+	}
+
+	function onTouchEnd(event: UniTouchEvent) {
+		const touch = event.changedTouches[0]
+		if (!touch) return
+		const delta = touch.clientX - touchStartX
+		if (delta > 40) {
+			showIndex(previewIndex.value - 1)
+			swiped = true
+			setTimeout(() => {
+				swiped = false
+			}, 400)
+		} else if (delta < -40) {
+			showIndex(previewIndex.value + 1)
+			swiped = true
+			setTimeout(() => {
+				swiped = false
+			}, 400)
+		}
+	}
 </script>
 
 <style>
-	.logo {
-		height: 100px;
-		width: 100px;
-		margin: 100px auto 25px auto;
+	.splash {
+		flex: 1;
+		background-color: #F0E9DA;
+		padding: 64px 30px 40px 30px;
+		justify-content: space-between;
 	}
 
-	.title {
-		font-size: 18px;
-		color: #8f8f94;
-		text-align: center;
+	.splash-top {
+		flex-direction: row;
+		justify-content: space-between;
+		align-items: center;
+	}
+
+	.splash-date {
+		font-size: 11px;
+		color: #9A907C;
+		letter-spacing: 1px;
+	}
+
+	.splash-brand {
+		font-size: 11px;
+		color: #9A907C;
+		letter-spacing: 3px;
+	}
+
+	.splash-main {
+		flex: 1;
+		justify-content: center;
+	}
+
+	.splash-mark {
+		font-size: 44px;
+		color: #C9A05A;
+		opacity: 0.6;
+		line-height: 44px;
+	}
+
+	.splash-quote {
+		font-size: 22px;
+		line-height: 38px;
+		color: #2A2A26;
+		font-weight: 500;
+		letter-spacing: 0.5px;
+		margin-top: 10px;
+	}
+
+	.splash-src {
+		font-size: 11px;
+		color: #9A907C;
+		letter-spacing: 1px;
+		margin-top: 16px;
+	}
+
+	.splash-dots {
+		flex-direction: row;
+		margin-top: 26px;
+	}
+
+	.splash-dot {
+		width: 5px;
+		height: 3px;
+		border-radius: 2px;
+		background-color: #C9BDA4;
+		margin-right: 5px;
+	}
+
+	.splash-dot-on {
+		width: 14px;
+		background-color: #8F8570;
+	}
+
+	.splash-bottom {
+		flex-direction: row;
+		justify-content: space-between;
+		align-items: flex-end;
+	}
+
+	.splash-days {
+		font-size: 12px;
+		color: #8A8069;
+	}
+
+	.splash-hint {
+		font-size: 10px;
+		color: #A99F88;
+		margin-top: 4px;
+	}
+
+	.splash-arrow {
+		width: 38px;
+		height: 38px;
+		border-radius: 19px;
+		border-width: 1px;
+		border-style: solid;
+		border-color: #B9AE95;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.splash-arrow-text {
+		font-size: 16px;
+		color: #8A8069;
 	}
 </style>
